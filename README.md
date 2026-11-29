@@ -39,7 +39,8 @@ no permite ingresar.
     ├── morbilidad-clas-agregado-i-sem-2026.pdf
     ├── morbilidad-cs-querencia-i-sem-2026.pdf
     ├── morbilidad-cs-querencia-julio-2026.pdf
-    └── rol-personal-agosto-2026.pdf
+    ├── rol-personal-agosto-2026.pdf
+    └── manual-uso-portal.pdf     ← manual de uso ilustrado (sección «Manuales»)
 ```
 
 ## Cómo funciona
@@ -176,6 +177,14 @@ Detalles:
   tiempo, el portal avisa y recarga la lista para no pisar cambios.
 - **Dónde se guarda:** el catálogo y los PDF subidos quedan en Cloudflare KV
   (`portal-clas-auth`), dentro del plan gratuito (1 GB de almacenamiento).
+
+### Documentos que se incorporan desde el repositorio
+`lib/catalog.js` tiene una lista `SEEDS` de documentos de `docs/` que se agregan
+**una sola vez** al catálogo, aunque este ya se haya editado desde el panel (así
+se publicó el *Manual de uso* en la sección «Manuales»). Cada uno queda anotado
+en el catálogo: si luego se quita o se mueve desde el panel, no vuelve a
+aparecer. Para publicar otro documento así, agregar un elemento con un `id`
+nuevo.
 
 ### Alternativa manual (repositorio)
 Los documentos iniciales están en `docs/` y en el catálogo inicial de

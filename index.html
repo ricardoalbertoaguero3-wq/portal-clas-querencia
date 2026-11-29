@@ -505,12 +505,21 @@
     background:#3a3833;
     text-align:center;
   }
-  .viewer-body canvas{
-    display:block;
-    margin:0 auto;
+  /* Páginas una debajo de otra; cada una se dibuja al acercarse a la vista y se libera al alejarse */
+  .pdf-pages{ display:none; }
+  .pdf-page{
+    position:relative;
+    margin:0 auto 18px;
     background:#fff;
     box-shadow:0 6px 24px rgba(0,0,0,0.4);
   }
+  .pdf-page:last-child{ margin-bottom:0; }
+  .pdf-page canvas{ display:block; width:100%; height:100%; }
+  .pdf-page-num{
+    position:absolute; left:50%; bottom:-16px; transform:translateX(-50%);
+    font-size:10.5px; color:#a9a397; line-height:1;
+  }
+  .viewer-body:focus{ outline:none; }
   .viewer-loading{ color:#d8d3c9; font-size:14px; padding-top:60px; }
   .viewer-zoom-label{ font-size:12px; color:#d8d3c9; min-width:42px; text-align:center; }
 
@@ -699,9 +708,9 @@
     <div class="viewer-bar">
       <div class="vtitle" id="viewerTitle">Documento</div>
       <div class="viewer-nav">
-        <button id="prevPage" title="Página anterior">‹</button>
+        <button id="prevPage" title="Página anterior">↑</button>
         <span class="viewer-page-indicator" id="pageIndicator">– / –</span>
-        <button id="nextPage" title="Página siguiente">›</button>
+        <button id="nextPage" title="Página siguiente">↓</button>
       </div>
       <div class="viewer-nav">
         <button id="zoomOut" title="Reducir">−</button>
@@ -715,9 +724,9 @@
       </div>
       <button class="viewer-close" id="viewerClose" title="Cerrar">✕</button>
     </div>
-    <div class="viewer-body" id="viewerBody">
+    <div class="viewer-body" id="viewerBody" tabindex="-1">
       <div class="viewer-loading" id="viewerLoading">Cargando documento…</div>
-      <canvas id="pdfCanvas" style="display:none;"></canvas>
+      <div class="pdf-pages" id="pdfPages"></div>
     </div>
   </div>
 
@@ -754,8 +763,7 @@
   var viewerClose = document.getElementById("viewerClose");
   var viewerBody = document.getElementById("viewerBody");
   var viewerLoading = document.getElementById("viewerLoading");
-  var canvas = document.getElementById("pdfCanvas");
-  var ctx = canvas.getContext("2d");
+  var pagesWrap = document.getElementById("pdfPages");
   var prevBtn = document.getElementById("prevPage");
   var nextBtn = document.getElementById("nextPage");
   var pageIndicator = document.getElementById("pageIndicator");
@@ -1779,14 +1787,16 @@
   document.getElementById("uploadCancel").addEventListener("click", closeUpload);
   uploadModal.addEventListener("click", function(e){ if(e.target === uploadModal) closeUpload(); });
 
-  /* ---- Visor PDF.js ---- */
+  /* ---- Visor PDF.js: páginas en vertical, con desplazamiento continuo ---- */
   var currentPdf = null;
   var currentPage = 1;
-  var renderTask = null;   // dibujo en curso sobre el canvas
-  var pendingPage = null;  // página pedida mientras otra se dibujaba
   var loadSeq = 0;         // invalida cargas que terminan después de cerrar el visor
   var zoom = 1;            // multiplicador sobre "ajustar al ancho"
   var ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+  var pageSizes = [];      // tamaño de cada página a escala 1 (puntos PDF)
+  var pageEls = [];        // contenedor de cada página
+  var pageObserver = null;
+  var PAGE_GAP = 18;
 
   function setZoom(z){
     zoom = z;
@@ -1795,9 +1805,132 @@
     zoomInBtn.disabled = (z >= ZOOM_STEPS[ZOOM_STEPS.length - 1]);
   }
 
+  // Escala en pantalla: zoom 1 = ajustar al ancho del visor (máx. 1000 px)
+  function cssScaleFor(size){
+    var gutter = viewerBody.clientWidth < 600 ? 12 : 48;
+    var maxWidth = Math.min(viewerBody.clientWidth - gutter, 1000);
+    return Math.min(maxWidth / size.width, 2.5) * zoom;
+  }
+
+  // Da a cada página su tamaño en pantalla (sin dibujarla) y descarta lo ya dibujado
+  function layoutPages(){
+    pageEls.forEach(function(div, i){
+      var sc = cssScaleFor(pageSizes[i]);
+      div.style.width = Math.round(pageSizes[i].width * sc) + "px";
+      div.style.height = Math.round(pageSizes[i].height * sc) + "px";
+      releasePage(div);
+    });
+  }
+
+  function releasePage(div){
+    div._v = (div._v || 0) + 1;  // anula un dibujo en curso
+    if(div._task && div._task.cancel) div._task.cancel();
+    div._task = null;
+    div._drawn = false;
+    var c = div.querySelector("canvas");
+    if(c){ c.width = c.height = 0; c.remove(); }
+  }
+
+  function drawPage(div){
+    if(div._drawn || div._task) return;
+    var pdf = currentPdf, num = div._num, v = div._v;
+    div._task = true;
+    pdf.getPage(num).then(function(page){
+      if(pdf !== currentPdf || v !== div._v) return;
+      var unscaled = page.getViewport({ scale: 1 });
+      var cssScale = cssScaleFor(unscaled);
+      var dpr = window.devicePixelRatio || 1;
+      // Cada lienzo se limita a ~8 MP: varias páginas conviven en memoria, también en celulares
+      var scale = Math.min(cssScale * dpr, Math.sqrt(8e6 / (unscaled.width * unscaled.height)));
+      var viewport = page.getViewport({ scale: scale });
+      var c = document.createElement("canvas");
+      c.width = viewport.width;
+      c.height = viewport.height;
+      var cx = c.getContext("2d");
+      var task = page.render({ canvasContext: cx, viewport: viewport });
+      div._task = task;
+      return task.promise.then(function(){
+        if(v !== div._v){ c.width = c.height = 0; return; }
+        drawWatermark(cx, c);
+        var old = div.querySelector("canvas");
+        if(old){ old.width = old.height = 0; old.remove(); }
+        div.insertBefore(c, div.firstChild);
+        div._drawn = true;
+      });
+    }).catch(function(err){
+      if(!err || err.name !== "RenderingCancelledException") console.error(err);
+    }).then(function(){
+      if(v === div._v) div._task = null;
+    });
+  }
+
+  // Página que ocupa el centro del visor → indicador "n / total" y flechas
+  function updateIndicator(){
+    if(!currentPdf || !pageEls.length) return;
+    var mid = viewerBody.scrollTop + viewerBody.clientHeight / 2;
+    var n = 1;
+    for(var i = 0; i < pageEls.length; i++){
+      if(pageEls[i].offsetTop - PAGE_GAP / 2 <= mid) n = i + 1; else break;
+    }
+    if(viewerBody.scrollTop + viewerBody.clientHeight >= viewerBody.scrollHeight - 2) n = pageEls.length;
+    currentPage = n;
+    pageIndicator.textContent = n + " / " + pageEls.length;
+    prevBtn.disabled = (n <= 1);
+    nextBtn.disabled = (n >= pageEls.length);
+  }
+  var scrollRaf = null;
+  viewerBody.addEventListener("scroll", function(){
+    if(scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function(){ scrollRaf = null; updateIndicator(); });
+  }, { passive:true });
+
+  function goToPage(n, smooth){
+    var div = pageEls[n - 1];
+    if(!div) return;
+    viewerBody.scrollTo({ top: div.offsetTop - parseInt(getComputedStyle(viewerBody).paddingTop, 10), behavior: smooth ? "smooth" : "auto" });
+  }
+
+  function buildPages(pdf){
+    var sizes = [];
+    var chain = Promise.resolve();
+    for(var i = 1; i <= pdf.numPages; i++){
+      (function(n){
+        chain = chain.then(function(){
+          return pdf.getPage(n).then(function(page){
+            var vp = page.getViewport({ scale: 1 });
+            sizes.push({ width: vp.width, height: vp.height });
+          });
+        });
+      })(i);
+    }
+    return chain.then(function(){
+      if(pdf !== currentPdf) return;
+      pageSizes = sizes;
+      pagesWrap.innerHTML = "";
+      pageEls = sizes.map(function(_, i){
+        var div = el("div", "pdf-page");
+        div._num = i + 1;
+        div.appendChild(el("span", "pdf-page-num", (i + 1) + " / " + sizes.length));
+        pagesWrap.appendChild(div);
+        return div;
+      });
+      layoutPages();
+      if(pageObserver) pageObserver.disconnect();
+      // Dibuja lo que está a menos de ~1,5 pantallas y libera lo que se alejó
+      pageObserver = new IntersectionObserver(function(entries){
+        entries.forEach(function(en){
+          if(en.isIntersecting) drawPage(en.target); else releasePage(en.target);
+        });
+      }, { root: viewerBody, rootMargin: "150% 0px" });
+      pageEls.forEach(function(div){ pageObserver.observe(div); });
+    });
+  }
+
   function loadPdf(titulo, src, errMsg){
     viewerTitle.textContent = titulo;
-    canvas.style.display = "none";
+    pagesWrap.style.display = "none";
+    pagesWrap.innerHTML = "";
+    pageEls = [];
     viewerLoading.style.display = "block";
     viewerLoading.textContent = "Cargando documento…";
     pageIndicator.textContent = "– / –";
@@ -1805,6 +1938,7 @@
     nextBtn.disabled = true;
     overlay.classList.add("open");
     document.body.style.overflow = "hidden";
+    viewerBody.scrollTop = 0;
 
     setZoom(1);
     var seq = ++loadSeq;
@@ -1812,9 +1946,13 @@
       if(seq !== loadSeq){ pdf.destroy(); return; }
       currentPdf = pdf;
       currentPage = 1;
-      viewerLoading.style.display = "none";
-      canvas.style.display = "block";
-      renderPage(currentPage);
+      return buildPages(pdf).then(function(){
+        if(seq !== loadSeq) return;
+        viewerLoading.style.display = "none";
+        pagesWrap.style.display = "block";
+        viewerBody.scrollTop = 0;
+        updateIndicator();
+      });
     }).catch(function(err){
       if(seq !== loadSeq) return;
       if(err && (err.status === 401 || err.status === 503)){
@@ -1853,9 +1991,7 @@
 
   function drawWatermark(ctx, canvas){
     // La marca identifica a quien visualiza: una captura queda trazable a su correo
-    var text = accessEmail
-      ? "CLAS AGREGADO LA QUERENCIA · " + accessEmail + " · " + new Date().toLocaleDateString("es-PE")
-      : "CLAS AGREGADO LA QUERENCIA · USO INTERNO · NO REPRODUCIR";
+    var text = watermarkText();
     ctx.save();
     ctx.globalAlpha = 0.10;
     ctx.fillStyle = "#8a3b32";
@@ -1873,74 +2009,38 @@
     ctx.restore();
   }
 
-  function renderPage(num){
-    // PDF.js no admite dos dibujos a la vez sobre el mismo canvas: se encola la última página pedida
-    if(renderTask){ pendingPage = num; return; }
-    var pdf = currentPdf;
-    renderTask = true;
-    pdf.getPage(num).then(function(page){
-      if(pdf !== currentPdf){ renderTask = null; return; }
-      var unscaled = page.getViewport({ scale: 1 });
-      var gutter = viewerBody.clientWidth < 600 ? 12 : 48;
-      var maxWidth = Math.min(viewerBody.clientWidth - gutter, 1000);
-      var dpr = window.devicePixelRatio || 1;
-      // zoom 1 = ajustar al ancho; el lienzo se limita a ~16 MP para no agotar la memoria del celular
-      var cssScale = Math.min(maxWidth / unscaled.width, 2.5) * zoom;
-      var scale = Math.min(cssScale * dpr, Math.sqrt(16e6 / (unscaled.width * unscaled.height)));
-      var viewport = page.getViewport({ scale: scale });
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      canvas.style.width = (unscaled.width * cssScale) + 'px';
-      canvas.style.height = (unscaled.height * cssScale) + 'px';
-      renderTask = page.render({ canvasContext: ctx, viewport: viewport });
-      return renderTask.promise.then(function(){
-        drawWatermark(ctx, canvas);
-        pageIndicator.textContent = num + " / " + pdf.numPages;
-        prevBtn.disabled = (num <= 1);
-        nextBtn.disabled = (num >= pdf.numPages);
-      });
-    }).catch(function(err){
-      if(!err || err.name !== "RenderingCancelledException") console.error(err);
-    }).then(function(){
-      renderTask = null;
-      if(pendingPage !== null && currentPdf){
-        var next = pendingPage;
-        pendingPage = null;
-        renderPage(next);
-      }
+  // Zoom y cambio de tamaño: se recalcula la disposición y se vuelve a la misma página
+  function relayout(){
+    if(!currentPdf || !pageEls.length) return;
+    var keep = currentPage;
+    var div = pageEls[keep - 1];
+    var offset = div ? (viewerBody.scrollTop - div.offsetTop) / Math.max(1, div.offsetHeight) : 0;
+    layoutPages();
+    div = pageEls[keep - 1];
+    viewerBody.scrollTop = div.offsetTop + offset * div.offsetHeight;
+    // el observador no avisa si nada cambió de estado: se dibujan de nuevo las que están a la vista
+    pageObserver.takeRecords();
+    pageEls.forEach(function(d){
+      var r = d.getBoundingClientRect(), vb = viewerBody.getBoundingClientRect();
+      if(r.bottom > vb.top - vb.height * 1.5 && r.top < vb.bottom + vb.height * 1.5) drawPage(d);
     });
+    updateIndicator();
   }
 
   zoomInBtn.addEventListener("click", function(){
     var next = ZOOM_STEPS.filter(function(z){ return z > zoom; })[0];
-    if(currentPdf && next){ setZoom(next); renderPage(currentPage); }
+    if(currentPdf && next){ setZoom(next); relayout(); }
   });
   zoomOutBtn.addEventListener("click", function(){
     var prev = ZOOM_STEPS.filter(function(z){ return z < zoom; }).pop();
-    if(currentPdf && prev){ setZoom(prev); renderPage(currentPage); }
+    if(currentPdf && prev){ setZoom(prev); relayout(); }
   });
-
-  // Deslizar a izquierda/derecha en pantallas táctiles para cambiar de página (solo sin zoom, para no interferir con el desplazamiento)
-  var touchX = null, touchY = null;
-  viewerBody.addEventListener("touchstart", function(e){
-    if(e.touches.length !== 1){ touchX = null; return; }
-    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
-  }, { passive:true });
-  viewerBody.addEventListener("touchend", function(e){
-    if(touchX === null || zoom > 1) return;
-    var dx = e.changedTouches[0].clientX - touchX;
-    var dy = e.changedTouches[0].clientY - touchY;
-    touchX = null;
-    if(Math.abs(dx) < 60 || Math.abs(dx) < 2 * Math.abs(dy)) return;
-    if(dx < 0 && !nextBtn.disabled) nextBtn.click();
-    if(dx > 0 && !prevBtn.disabled) prevBtn.click();
-  }, { passive:true });
 
   prevBtn.addEventListener("click", function(){
-    if(currentPdf && currentPage > 1){ currentPage--; renderPage(currentPage); }
+    if(currentPdf && currentPage > 1) goToPage(currentPage - 1, true);
   });
   nextBtn.addEventListener("click", function(){
-    if(currentPdf && currentPage < currentPdf.numPages){ currentPage++; renderPage(currentPage); }
+    if(currentPdf && currentPage < pageEls.length) goToPage(currentPage + 1, true);
   });
 
   function closeViewer(){
@@ -1948,19 +2048,25 @@
     overlay.classList.remove("open");
     document.body.style.overflow = "";
     loadSeq++;
-    pendingPage = null;
-    if(renderTask && renderTask.cancel){ renderTask.cancel(); }
+    if(pageObserver){ pageObserver.disconnect(); pageObserver = null; }
+    pageEls.forEach(releasePage);
+    pageEls = [];
+    pagesWrap.innerHTML = "";
     if(currentPdf){ currentPdf.destroy(); }
     currentPdf = null;
   }
   viewerClose.addEventListener("click", closeViewer);
 
-  // Volver a dibujar la página al cambiar el tamaño de la ventana
+  // Ajustar las páginas al cambiar el tamaño de la ventana
   var resizeTimer = null;
+  var lastWidth = viewerBody.clientWidth;
   window.addEventListener("resize", function(){
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(function(){
-      if(overlay.classList.contains("open") && currentPdf){ renderPage(currentPage); }
+      // En celulares, ocultar la barra del navegador cambia solo el alto: no hace falta redibujar
+      if(viewerBody.clientWidth === lastWidth) return;
+      lastWidth = viewerBody.clientWidth;
+      if(overlay.classList.contains("open") && currentPdf) relayout();
     }, 200);
   });
   document.addEventListener("keydown", function(e){
@@ -1968,6 +2074,10 @@
     if(e.key === "Escape" && uploadModal.classList.contains("open")){ closeUpload(); return; }
     if(!overlay.classList.contains("open")) return;
     if(e.key === "Escape") closeViewer();
+    // Flechas arriba/abajo, Re Pág / Av Pág y espacio desplazan el visor de forma nativa
+    if(e.target === document.body && ["ArrowDown","ArrowUp","PageDown","PageUp"," ","Home","End"].indexOf(e.key) >= 0 && document.activeElement !== viewerBody){
+      viewerBody.focus({ preventScroll:true });
+    }
     if(e.key === "ArrowRight" && !nextBtn.disabled) nextBtn.click();
     if(e.key === "ArrowLeft" && !prevBtn.disabled) prevBtn.click();
     if((e.key === "+" || e.key === "=") && !zoomInBtn.disabled) zoomInBtn.click();

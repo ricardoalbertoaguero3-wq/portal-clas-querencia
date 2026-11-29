@@ -60,9 +60,11 @@ no permite ingresar.
     siga en la lista. Sin ella responde 401.
   - "Cerrar sesión" borra la sesión; para volver a entrar se repiten los
     tres pasos.
-- **Visor:** cada documento se abre en un visor propio (PDF.js), página por
-  página, también en celulares, con zoom (− / +), flechas del teclado y
-  deslizamiento lateral en pantallas táctiles. Por defecto no hay descarga ni
+- **Visor:** cada documento se abre en un visor propio (PDF.js), con las
+  páginas una debajo de otra y desplazamiento vertical continuo (rueda del
+  mouse, barra o deslizando el dedo), también en celulares. Tiene zoom
+  (− / +), botones ↑ ↓ para saltar de página y el indicador «n / total».
+  Solo se dibujan las páginas cercanas a la vista, para no agotar la memoria. Por defecto no hay descarga ni
   impresión; el administrador puede habilitarlas documento por documento
   (ver «Descarga e impresión»).
 - **Marca de agua:** cada página lleva el correo de quien la visualiza y la

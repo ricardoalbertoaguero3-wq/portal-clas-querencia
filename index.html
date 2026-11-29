@@ -947,6 +947,7 @@
         <button id="zoomOut" title="Reducir">−</button>
         <span class="viewer-zoom-label" id="zoomLabel">100%</span>
         <button id="zoomIn" title="Ampliar">+</button>
+        <button id="rotateBtn" title="Girar páginas 90°">⟳</button>
       </div>
       <div class="viewer-acts">
         <button class="viewer-act" id="dlBtn" type="button" hidden>⬇ Descargar</button>
@@ -1407,7 +1408,7 @@
 
       var tools = el("span", "cat-tools");
       tools.appendChild(toolBtn("+ Subir aquí", "Subir documentos a esta sección", function(){ openUpload(cat.id); }, { cls:"text" }));
-      tools.appendChild(toolBtn("✎", "Renombrar sección", function(){ editCategory(cat.id); }));
+      tools.appendChild(toolBtn("✎", "Editar sección (nombre y orientación)", function(){ editCategory(cat.id); }));
       tools.appendChild(toolBtn("↑", "Subir sección", function(){ moveCategory(ci, -1); }, { disabled: ci === 0 }));
       tools.appendChild(toolBtn("↓", "Bajar sección", function(){ moveCategory(ci, 1); }, { disabled: ci === catalog.categorias.length - 1 }));
       tools.appendChild(toolBtn("🗑", "Eliminar sección", function(){ deleteCategory(cat.id); }, { cls:"danger" }));
@@ -1489,8 +1490,9 @@
       rev: catalog.rev,
       jefes: draft.jefes,
       categorias: draft.categorias.map(function(c){
-        return { id:c.id, nombre:c.nombre, docs:c.docs.map(function(d){
-          return { id:d.id, titulo:d.titulo, descripcion:d.descripcion, periodo:d.periodo, descarga:!!d.descarga, impresion:!!d.impresion };
+        return { id:c.id, nombre:c.nombre, horizontal:!!c.horizontal, docs:c.docs.map(function(d){
+          return { id:d.id, titulo:d.titulo, descripcion:d.descripcion, periodo:d.periodo, descarga:!!d.descarga, impresion:!!d.impresion,
+            rotacion: d.rotacion === null || d.rotacion === undefined ? null : d.rotacion };
         }) };
       })
     };
@@ -1660,7 +1662,14 @@
         { name:"impresion", label:"Impresión", type:"select", value: doc.impresion ? "si" : "no", options:[
           { value:"no", label:"No permitida" },
           { value:"si", label:"Permitida — se imprime con marca de agua" }
-        ], hint:"Lo que se descargue o imprima lleva el correo de la persona y la fecha, y queda en el Registro de ingresos." }
+        ], hint:"Lo que se descargue o imprima lleva el correo de la persona y la fecha, y queda en el Registro de ingresos." },
+        { name:"rotacion", label:"Giro de las páginas", type:"select", value: doc.rotacion === null || doc.rotacion === undefined ? "auto" : String(doc.rotacion), options:[
+          { value:"auto", label: doc.horizontal ? "Automático — horizontal, como su sección" : "Automático — como viene en el archivo" },
+          { value:"0", label:"Sin girar" },
+          { value:"90", label:"Girar 90° a la derecha" },
+          { value:"270", label:"Girar 90° a la izquierda" },
+          { value:"180", label:"Girar 180° (de cabeza)" }
+        ], hint:"Si el documento aparece de costado o de cabeza, elige el giro que lo endereza." }
       ],
       onSubmit: function(v){
         if(!v.titulo) return "El título no puede quedar vacío.";
@@ -1672,6 +1681,7 @@
           item.periodo = v.periodo;
           item.descarga = v.descarga === "si";
           item.impresion = v.impresion === "si";
+          item.rotacion = v.rotacion === "auto" ? null : Number(v.rotacion);
           if(v.seccion !== catId){
             from.docs = from.docs.filter(function(x){ return x.id !== docId; });
             findCat(d, v.seccion).docs.unshift(item);
@@ -1684,12 +1694,18 @@
   function newCategory(){
     openForm({
       title: "Nueva sección",
-      fields: [{ name:"nombre", label:"Nombre de la sección", maxlength:80, placeholder:"Ej: Planes y presupuesto" }],
+      fields: [
+        { name:"nombre", label:"Nombre de la sección", maxlength:80, placeholder:"Ej: Planes y presupuesto" },
+        { name:"horizontal", label:"Orientación de los documentos", type:"select", value:"no", options:[
+          { value:"si", label:"Horizontal — las páginas verticales se giran 90°" },
+          { value:"no", label:"Como vienen en el archivo" }
+        ] }
+      ],
       submitLabel: "Crear sección",
       onSubmit: function(v){
         if(!v.nombre) return "Escribe un nombre.";
         return saveCatalog(function(d){
-          d.categorias.push({ id:"c" + Date.now().toString(36), nombre:v.nombre, docs:[] });
+          d.categorias.push({ id:"c" + Date.now().toString(36), nombre:v.nombre, horizontal: v.horizontal === "si", docs:[] });
         }, "Sección creada.");
       }
     });
@@ -1698,11 +1714,22 @@
   function editCategory(catId){
     var cat = findCat(catalog, catId);
     openForm({
-      title: "Renombrar sección",
-      fields: [{ name:"nombre", label:"Nombre de la sección", value:cat.nombre, maxlength:80 }],
+      title: "Editar sección",
+      fields: [
+        { name:"nombre", label:"Nombre de la sección", value:cat.nombre, maxlength:80 },
+        { name:"horizontal", label:"Orientación de los documentos", type:"select", value: cat.horizontal ? "si" : "no", options:[
+          { value:"si", label:"Horizontal — las páginas verticales se giran 90°" },
+          { value:"no", label:"Como vienen en el archivo" }
+        ],
+          hint:"Con «Horizontal», todo documento de la sección se muestra, imprime y descarga apaisado, aunque el archivo venga en vertical." }
+      ],
       onSubmit: function(v){
         if(!v.nombre) return "Escribe un nombre.";
-        return saveCatalog(function(d){ findCat(d, catId).nombre = v.nombre; }, "Sección renombrada.");
+        return saveCatalog(function(d){
+          var c = findCat(d, catId);
+          c.nombre = v.nombre;
+          c.horizontal = v.horizontal === "si";
+        }, "Sección actualizada.");
       }
     });
   }
@@ -2082,6 +2109,46 @@
   var pageObserver = null;
   var PAGE_GAP = 18;
 
+  var viewRot = 0;          // giro adicional pedido con el botón ⟳ del visor (solo en esta vista)
+
+  var autoRot = [];         // giro automático calculado para cada página del documento abierto
+
+  function manualRotation(doc){
+    return doc && doc.rotacion !== null && doc.rotacion !== undefined ? doc.rotacion : null;
+  }
+  // Giro extra de la página i: el manual del documento o el automático de su sección horizontal
+  function extraRotation(doc, i){
+    var m = manualRotation(doc);
+    return m !== null ? m : (autoRot[i] || 0);
+  }
+  function pageRotation(page){
+    return (page.rotate + extraRotation(currentDoc, page.pageNumber - 1) + viewRot) % 360;
+  }
+
+  // Sección horizontal: ¿cuánto girar una página vertical para que su texto quede derecho?
+  // Se lee la dirección del texto (PDF con texto). Si ya está derecho, no se gira: es un documento
+  // vertical de verdad. Si no hay texto (escaneo o foto), se gira 90° a la derecha.
+  function autoRotationFor(page){
+    var vp = page.getViewport({ scale: 1 });
+    if(vp.width >= vp.height) return Promise.resolve(0);
+    return page.getTextContent().then(function(tc){
+      var votes = { 0:0, 90:0, 180:0, 270:0 };
+      tc.items.forEach(function(it){
+        if(!it.str || !it.str.trim() || !it.transform) return;
+        var ang = Math.atan2(it.transform[1], it.transform[0]) * 180 / Math.PI - page.rotate;
+        var q = ((Math.round(ang / 90) * 90) % 360 + 360) % 360;   // dirección visible del texto
+        votes[q] += it.str.length;
+      });
+      var best = Object.keys(votes).reduce(function(a, b){ return votes[b] > votes[a] ? b : a; }, "0");
+      if(!votes[best]) return 90;
+      // texto que sube (90) → girar a la derecha; que baja (270) → a la izquierda; de cabeza → 180
+      return { "0":0, "90":90, "180":180, "270":270 }[best];
+    }).catch(function(){ return 90; });
+  }
+  function rotatedViewport(page, scale){
+    return page.getViewport({ scale: scale, rotation: pageRotation(page) });
+  }
+
   function setZoom(z){
     zoom = z;
     zoomLabel.textContent = Math.round(z * 100) + "%";
@@ -2121,12 +2188,12 @@
     div._task = true;
     pdf.getPage(num).then(function(page){
       if(pdf !== currentPdf || v !== div._v) return;
-      var unscaled = page.getViewport({ scale: 1 });
+      var unscaled = rotatedViewport(page, 1);
       var cssScale = cssScaleFor(unscaled);
       var dpr = window.devicePixelRatio || 1;
       // Cada lienzo se limita a ~8 MP: varias páginas conviven en memoria, también en celulares
       var scale = Math.min(cssScale * dpr, Math.sqrt(8e6 / (unscaled.width * unscaled.height)));
-      var viewport = page.getViewport({ scale: scale });
+      var viewport = rotatedViewport(page, scale);
       var c = document.createElement("canvas");
       c.width = viewport.width;
       c.height = viewport.height;
@@ -2181,7 +2248,13 @@
       (function(n){
         chain = chain.then(function(){
           return pdf.getPage(n).then(function(page){
-            var vp = page.getViewport({ scale: 1 });
+            var needAuto = currentDoc && currentDoc.horizontal && manualRotation(currentDoc) === null;
+            return (needAuto ? autoRotationFor(page) : Promise.resolve(0)).then(function(r){
+              autoRot[n - 1] = r;
+              return page;
+            });
+          }).then(function(page){
+            var vp = rotatedViewport(page, 1);
             sizes.push({ width: vp.width, height: vp.height });
           });
         });
@@ -2225,6 +2298,8 @@
     viewerBody.scrollTop = 0;
 
     setZoom(1);
+    viewRot = 0;
+    autoRot = [];
     var seq = ++loadSeq;
     pdfjsLib.getDocument(src).promise.then(function(pdf){
       if(seq !== loadSeq){ pdf.destroy(); return; }
@@ -2310,6 +2385,20 @@
     });
     updateIndicator();
   }
+
+  // ⟳ gira la vista 90° (no cambia el documento); se vuelve a la misma página
+  document.getElementById("rotateBtn").addEventListener("click", function(){
+    if(!currentPdf || !pageEls.length) return;
+    var keep = currentPage, pdf = currentPdf;
+    viewRot = (viewRot + 90) % 360;
+    if(pageObserver) pageObserver.disconnect();
+    pageEls.forEach(releasePage);
+    buildPages(pdf).then(function(){
+      if(pdf !== currentPdf) return;
+      goToPage(keep, false);
+      updateIndicator();
+    });
+  });
 
   zoomInBtn.addEventListener("click", function(){
     var next = ZOOM_STEPS.filter(function(z){ return z > zoom; })[0];
@@ -2419,8 +2508,11 @@
           return pdf.embedFont(L.StandardFonts.HelveticaBold).then(function(font){
             var text = watermarkText();
             var foot = "Descargado por " + (accessEmail || "") + " el " + new Date().toLocaleString("es-PE") + " · Uso institucional, no reproducir";
-            pdf.getPages().forEach(function(page){
+            pdf.getPages().forEach(function(page, i){
               var w = page.getWidth(), h = page.getHeight();
+              var rot = ((page.getRotation().angle % 360) + 360) % 360;
+              var extra = (extraRotation(doc, i) + viewRot) % 360;
+              if(extra) page.setRotation(L.degrees((rot + extra) % 360));
               var size = Math.max(9, Math.round(w * 0.022));
               var tw = font.widthOfTextAtSize(text, size);
               for(var y = -h; y < h * 1.6; y += size * 7){
@@ -2479,8 +2571,8 @@
         n++;
         printBtn.textContent = "Preparando " + n + "/" + pdf.numPages;
         return pdf.getPage(n).then(function(page){
-          var base = page.getViewport({ scale:1 });
-          var viewport = page.getViewport({ scale: Math.min(150 / 72, Math.sqrt(8e6 / (base.width * base.height))) });
+          var base = rotatedViewport(page, 1);
+          var viewport = rotatedViewport(page, Math.min(150 / 72, Math.sqrt(8e6 / (base.width * base.height))));
           var c = document.createElement("canvas");
           c.width = viewport.width;
           c.height = viewport.height;

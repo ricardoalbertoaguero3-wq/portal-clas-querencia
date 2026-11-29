@@ -14,7 +14,7 @@ export async function onRequestPost({ request, env }) {
   if (!(await hit(env, `rl:ip:${clientIp(request)}`, 20, 3600))) return json({ ok: false, error: 'limite' }, 429);
 
   // Misma respuesta para correos no autorizados: no se revela quién está en la lista
-  if (!isAllowed(email, env)) return json({ ok: true });
+  if (!(await isAllowed(email, env))) return json({ ok: true });
 
   if (await env.AUTH_KV.get(`rl:last:${email}`)) return json({ ok: false, error: 'espera' }, 429);
   if (!(await hit(env, `rl:send:${email}`, 5, 3600))) return json({ ok: false, error: 'limite' }, 429);

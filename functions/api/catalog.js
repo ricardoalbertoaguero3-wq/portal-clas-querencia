@@ -6,5 +6,5 @@ export async function onRequestGet({ request, env }) {
   if (!isConfigured(env)) return json({ ok: false, error: 'config' }, 503);
   const email = await getCookieEmail(request, 'session', env);
   if (!email) return json({ ok: false, error: 'sesion' }, 401);
-  return json({ ok: true, admin: isAdmin(email, env), catalog: toClient(await getCatalog(env)) });
+  return json({ ok: true, admin: await isAdmin(email, env), catalog: toClient(await getCatalog(env)) });
 }

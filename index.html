@@ -364,6 +364,37 @@
   .log-table td{ border-bottom:1px solid #f0ebe0; padding:7px 8px; }
   .log-wrap{ max-height:420px; overflow:auto; }
 
+  /* ---------- Accesos (modo administración) ---------- */
+  .acc-top{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .acc-top input{
+    flex:1; min-width:180px; padding:9px 12px; font-family:'Lora',serif; font-size:14px;
+    border:1px solid var(--border); border-radius:8px; outline:none; background:var(--paper); color:var(--text);
+  }
+  .acc-top input:focus{ border-color:var(--gold); }
+  .acc-count{ font-size:12px; color:var(--muted); margin:0 0 8px; }
+  .acc-list{ max-height:440px; overflow:auto; border-top:1px solid var(--border); }
+  .acc-row{ display:flex; align-items:center; gap:12px; padding:11px 4px; border-bottom:1px solid #f0ebe0; }
+  .acc-row.off .acc-main{ opacity:.55; }
+  .acc-main{ flex:1; min-width:0; }
+  .acc-email{ font-weight:600; font-size:14px; color:var(--ink); overflow-wrap:anywhere; }
+  .acc-meta{ font-size:12.5px; color:var(--muted); margin-top:2px; }
+  .acc-badges{ display:flex; gap:5px; flex-wrap:wrap; margin-top:5px; }
+  .acc-badge{
+    font-size:10.5px; letter-spacing:.3px; text-transform:uppercase; font-weight:600;
+    padding:2px 8px; border-radius:20px; border:1px solid var(--border); color:var(--muted); background:var(--paper);
+  }
+  .acc-badge.admin{ border-color:var(--gold-soft); color:#7a5a1d; background:#fff3dc; }
+  .acc-badge.off{ border-color:#e3b4ad; color:var(--danger); background:#fbeeec; }
+  .acc-badge.me{ border-color:var(--ink); color:var(--ink); }
+  .acc-tools{ display:flex; gap:4px; flex-shrink:0; }
+  .acc-tools .tool-btn{ display:inline-flex; }
+  .acc-note{ font-size:11.5px; color:var(--muted); flex-shrink:0; text-align:right; max-width:110px; }
+  .form-field input:disabled{ opacity:.65; cursor:not-allowed; }
+  @media (max-width:560px){
+    .acc-row{ flex-wrap:wrap; }
+    .acc-tools, .acc-note{ width:100%; justify-content:flex-end; max-width:none; }
+  }
+
   #toast{
     position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(20px);
     background:var(--ink); color:#fff; padding:12px 18px; border-radius:10px; font-size:14px;
@@ -578,6 +609,7 @@
           <button class="btn-admin primary" id="adminUpload" type="button">⬆ Subir documentos</button>
           <button class="btn-admin" id="adminNewCat" type="button">+ Nueva sección</button>
           <button class="btn-admin" id="adminJefes" type="button">Editar jefes de servicio</button>
+          <button class="btn-admin" id="adminAccesos" type="button">👥 Accesos</button>
           <button class="btn-admin" id="adminLogs" type="button">Registro de ingresos</button>
         </div>
       </div>
@@ -742,7 +774,12 @@
     pdf: "El archivo no es un PDF válido.",
     seccion: "La sección elegida ya no existe. Recarga la página.",
     "seccion-vacia": "Toda sección debe tener nombre.",
-    formato: "Datos no válidos. Recarga la página e intenta de nuevo."
+    formato: "Datos no válidos. Recarga la página e intenta de nuevo.",
+    fijo: "Ese correo está configurado en Cloudflare (acceso fijo); se cambia desde allí.",
+    propio: "No puedes cambiar ni quitar tu propio acceso. Pídelo a otro administrador.",
+    existe: "Ese correo ya tiene acceso. Búscalo en la lista para editarlo.",
+    "no-existe": "Ese acceso ya no existe. La lista se actualizó.",
+    lleno: "Se alcanzó el máximo de 300 accesos."
   };
   function errorText(res){
     var msg = ERRORS[res && res.error] || "No se pudo completar la operación. Intenta nuevamente.";
@@ -1195,6 +1232,7 @@
   var formError = document.getElementById("formError");
   var formSubmit = document.getElementById("formSubmit");
   var formOnSubmit = null;
+  var formOnCancel = null;   // si existe, "Cancelar" vuelve a la ventana anterior en vez de cerrar
 
   // fields: [{ name, label, value, type:"text"|"select"|"textarea", options:[{value,label}], hint, maxlength, required }]
   function openForm(opts){
@@ -1232,18 +1270,26 @@
       input.value = f.value || "";
       if(f.maxlength) input.maxLength = f.maxlength;
       if(f.placeholder) input.placeholder = f.placeholder;
+      if(f.inputType) input.type = f.inputType;
+      if(f.disabled) input.disabled = true;
       wrap.appendChild(input);
       if(f.hint) wrap.appendChild(el("p", "form-hint", f.hint));
       formBody.appendChild(wrap);
     });
     if(opts.content) formBody.appendChild(opts.content);
     formOnSubmit = opts.onSubmit || null;
+    formOnCancel = opts.onCancel || null;
     formModal.classList.add("open");
-    var first = formBody.querySelector("input, select, textarea");
+    var first = formBody.querySelector("input:not(:disabled), select, textarea");
     if(first) first.focus();
   }
 
-  function closeForm(){ formModal.classList.remove("open"); formOnSubmit = null; }
+  function closeForm(){ formModal.classList.remove("open"); formOnSubmit = null; formOnCancel = null; }
+  function cancelForm(){
+    var back = formOnCancel;
+    closeForm();
+    if(back) back();
+  }
 
   function formValues(){
     var v = {};
@@ -1261,8 +1307,8 @@
       if(ok !== false) closeForm();
     });
   });
-  document.getElementById("formCancel").addEventListener("click", closeForm);
-  formModal.addEventListener("click", function(e){ if(e.target === formModal) closeForm(); });
+  document.getElementById("formCancel").addEventListener("click", cancelForm);
+  formModal.addEventListener("click", function(e){ if(e.target === formModal) cancelForm(); });
   formBody.addEventListener("keydown", function(e){
     if(e.key === "Enter" && e.target.tagName === "INPUT"){ e.preventDefault(); formSubmit.click(); }
   });
@@ -1373,6 +1419,170 @@
   document.getElementById("adminNewCat").addEventListener("click", newCategory);
   document.getElementById("adminJefes").addEventListener("click", editJefes);
   document.getElementById("adminLogs").addEventListener("click", showLogs);
+  document.getElementById("adminAccesos").addEventListener("click", function(){ showAccesos(); });
+
+  /* ---- Accesos: quién puede ingresar al portal y con qué rol ---- */
+  var acc = null;          // { rev, yo, usuarios:[{ email, nombre, cargo, rol, activo, fijo, ultimoIngreso }] }
+  var accQuery = "";
+  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+  function showAccesos(){
+    api("/api/admin/users").then(function(res){
+      if(!res || !res.ok){ handleAccError(res); return; }
+      acc = res;
+      renderAccesos();
+    });
+  }
+
+  function handleAccError(res){
+    if(res && res.error === "sesion"){ accessEmail = null; closeForm(); checkSession(); return; }
+    toast(errorText(res), true);
+  }
+
+  function fmtFecha(iso){
+    return iso ? new Date(iso).toLocaleString("es-PE", { dateStyle:"short", timeStyle:"short" }) : null;
+  }
+
+  function renderAccesos(){
+    var wrap = el("div");
+    var top = el("div", "acc-top");
+    var search = el("input");
+    search.type = "search";
+    search.placeholder = "Buscar por correo, nombre o cargo";
+    search.value = accQuery;
+    search.setAttribute("aria-label", "Buscar acceso");
+    var add = el("button", "btn-admin primary", "+ Nuevo acceso");
+    add.type = "button";
+    add.addEventListener("click", function(){ editAcceso(null); });
+    top.appendChild(search);
+    top.appendChild(add);
+    wrap.appendChild(top);
+    var count = el("p", "acc-count");
+    var list = el("div", "acc-list");
+    wrap.appendChild(count);
+    wrap.appendChild(list);
+
+    function paint(){
+      var q = accQuery.toLowerCase();
+      var rows = acc.usuarios.filter(function(u){
+        return !q || (u.email + " " + u.nombre + " " + u.cargo).toLowerCase().indexOf(q) >= 0;
+      });
+      var activos = acc.usuarios.filter(function(u){ return u.activo; }).length;
+      var admins = acc.usuarios.filter(function(u){ return u.activo && u.rol === "admin"; }).length;
+      count.textContent = activos + " acceso(s) activo(s), de ellos " + admins + " administrador(es)" +
+        (q ? " · " + rows.length + " coincidencia(s)" : "");
+      list.innerHTML = "";
+      if(!rows.length){ list.appendChild(el("p", "doc-empty", q ? "Sin coincidencias." : "Aún no hay accesos.")); return; }
+      rows.forEach(function(u){ list.appendChild(accRow(u)); });
+    }
+    search.addEventListener("input", function(){ accQuery = search.value.trim(); paint(); });
+    paint();
+
+    openForm({
+      title: "Accesos al portal",
+      sub: "Quién puede ingresar y con qué rol. Los cambios rigen de inmediato: un acceso desactivado o quitado pierde la sesión en su siguiente acción.",
+      wide: true,
+      content: wrap
+    });
+  }
+
+  function accRow(u){
+    var row = el("div", "acc-row" + (u.activo ? "" : " off"));
+    var main = el("div", "acc-main");
+    main.appendChild(el("div", "acc-email", u.email));
+    var meta = [u.nombre, u.cargo].filter(Boolean).join(" · ");
+    var last = fmtFecha(u.ultimoIngreso);
+    main.appendChild(el("div", "acc-meta", (meta ? meta + " — " : "") + (last ? "Último ingreso: " + last : "Aún no ingresa")));
+    var badges = el("div", "acc-badges");
+    badges.appendChild(el("span", "acc-badge" + (u.rol === "admin" ? " admin" : ""), u.rol === "admin" ? "Administrador" : "Consulta"));
+    if(!u.activo) badges.appendChild(el("span", "acc-badge off", "Desactivado"));
+    if(u.email === acc.yo) badges.appendChild(el("span", "acc-badge me", "Tú"));
+    main.appendChild(badges);
+    row.appendChild(main);
+
+    if(u.fijo){
+      row.appendChild(el("span", "acc-note", "Fijo · se cambia en Cloudflare"));
+    } else if(u.email === acc.yo){
+      row.appendChild(el("span", "acc-note", "Tu propio acceso"));
+    } else {
+      var tools = el("div", "acc-tools");
+      tools.appendChild(toolBtn("✎", "Editar acceso", function(){ editAcceso(u); }));
+      tools.appendChild(toolBtn(u.activo ? "Desactivar" : "Reactivar", u.activo ? "Desactivar acceso" : "Reactivar acceso", function(){ toggleAcceso(u); }, { cls:"text" }));
+      tools.appendChild(toolBtn("🗑", "Quitar acceso", function(){ deleteAcceso(u); }, { cls:"danger" }));
+      row.appendChild(tools);
+    }
+    return row;
+  }
+
+  // Envía un cambio; devuelve true si se guardó. Siempre vuelve a mostrar la lista actualizada.
+  function saveAcceso(payload, okMsg, onFail){
+    payload.rev = acc.rev;
+    return api("/api/admin/users", payload, "PUT").then(function(res){
+      if(res && res.ok){
+        acc = res;
+        renderAccesos();
+        toast(okMsg);
+        return true;
+      }
+      if(res && (res.error === "conflicto" || res.error === "no-existe")){
+        toast(errorText(res), true);
+        showAccesos();
+      } else if(onFail){
+        onFail(errorText(res));
+      } else {
+        handleAccError(res);
+      }
+      return false;
+    });
+  }
+
+  function editAcceso(u){
+    var nuevo = !u;
+    openForm({
+      title: nuevo ? "Nuevo acceso" : "Editar acceso",
+      sub: nuevo
+        ? "La persona ingresa en portal-clas-querencia.pages.dev con este correo: recibe un código y luego escribe la clave institucional, que debe comunicarle el Área de Administración."
+        : "El correo no se cambia; si es otro, crea un acceso nuevo y quita este.",
+      fields: [
+        { name:"email", label:"Correo electrónico", value: nuevo ? "" : u.email, maxlength:254, inputType:"email", placeholder:"nombre@gmail.com", disabled:!nuevo },
+        { name:"nombre", label:"Nombre (opcional)", value: nuevo ? "" : u.nombre, maxlength:120, placeholder:"Ej: Lic. Enf. Nombre Apellido" },
+        { name:"cargo", label:"Cargo o servicio (opcional)", value: nuevo ? "" : u.cargo, maxlength:80, placeholder:"Ej: Jefa de Enfermería" },
+        { name:"rol", label:"Rol", type:"select", value: nuevo ? "usuario" : u.rol, options:[
+          { value:"usuario", label:"Consulta — solo ve los documentos" },
+          { value:"admin", label:"Administrador — sube documentos y gestiona accesos" }
+        ] },
+        { name:"estado", label:"Estado", type:"select", value: nuevo || u.activo ? "activo" : "inactivo", options:[
+          { value:"activo", label:"Activo — puede ingresar" },
+          { value:"inactivo", label:"Desactivado — no puede ingresar" }
+        ] }
+      ],
+      submitLabel: nuevo ? "Crear acceso" : "Guardar",
+      onCancel: renderAccesos,
+      onSubmit: function(v){
+        var email = (nuevo ? v.email : u.email).toLowerCase();
+        if(!EMAIL_RE.test(email)) return "Escribe un correo electrónico válido.";
+        if(v.rol === "admin" && (nuevo || u.rol !== "admin") &&
+          !confirm("¿Dar rol de administrador a " + email + "?\n\nPodrá subir y quitar documentos y crear o quitar accesos.")) return false;
+        return saveAcceso({
+          accion: nuevo ? "crear" : "editar", email: email, nombre: v.nombre, cargo: v.cargo,
+          rol: v.rol, activo: v.estado === "activo"
+        }, nuevo ? "Acceso creado para " + email + "." : "Acceso actualizado.", function(msg){
+          formError.textContent = msg;
+        }).then(function(){ return false; });
+      }
+    });
+  }
+
+  function toggleAcceso(u){
+    if(u.activo && !confirm("¿Desactivar el acceso de " + u.email + "?\n\nNo podrá ingresar hasta que se reactive.")) return;
+    saveAcceso({ accion:"editar", email:u.email, nombre:u.nombre, cargo:u.cargo, rol:u.rol, activo:!u.activo },
+      u.activo ? "Acceso desactivado." : "Acceso reactivado.");
+  }
+
+  function deleteAcceso(u){
+    if(!confirm("¿Quitar el acceso de " + u.email + "?\n\nSe borra de la lista. Para solo bloquearlo temporalmente usa «Desactivar».")) return;
+    saveAcceso({ accion:"eliminar", email:u.email }, "Acceso quitado.");
+  }
 
   /* ---- Subida de documentos (uno o varios PDF) ---- */
   var uploadModal = document.getElementById("uploadModal");

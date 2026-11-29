@@ -564,12 +564,230 @@
     .viewer-body{ padding:12px 6px; }
     .user-email{ display:none; }
   }
+
+  /* =====================================================================
+     DISEÑO VISUAL 2026 — foto institucional, vidrio esmerilado y tarjetas
+     (se aplica sobre los estilos base de arriba)
+     ===================================================================== */
+  :root{
+    --radius-lg:18px;
+    --shadow-soft:0 1px 2px rgba(32,31,29,.04), 0 8px 24px rgba(32,31,29,.07);
+    --shadow-lift:0 2px 4px rgba(32,31,29,.06), 0 16px 36px rgba(32,31,29,.12);
+    --photo:url("docs/foto-institucional.jpg");
+    --photo-m:url("docs/foto-institucional-movil.jpg");
+  }
+  body{ background:#f4f1ea; -webkit-font-smoothing:antialiased; }
+
+  /* ---------- Ingreso ---------- */
+  #lockScreen{
+    position:relative; isolation:isolate; overflow:hidden;
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+    gap:48px; padding:40px clamp(20px, 6vw, 90px);
+    background:#1a1917 var(--photo) center 38% / cover no-repeat;
+  }
+  #lockScreen::before{
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:
+      linear-gradient(100deg, rgba(18,17,15,.88) 0%, rgba(18,17,15,.62) 45%, rgba(18,17,15,.35) 100%),
+      linear-gradient(0deg, rgba(18,17,15,.55), rgba(18,17,15,0) 40%);
+  }
+  .lock-hero{ color:#fff; max-width:560px; }
+  .lock-hero .lh-tag{
+    display:inline-flex; align-items:center; gap:8px;
+    font-size:12px; letter-spacing:1.2px; text-transform:uppercase;
+    color:#f1d7a6; border:1px solid rgba(241,215,166,.45); background:rgba(255,255,255,.06);
+    padding:6px 14px; border-radius:30px; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  }
+  .lock-hero h2{
+    font-size:clamp(34px, 4.2vw, 56px); line-height:1.04; margin:20px 0 16px; color:#fff; font-weight:600;
+  }
+  .lock-hero h2 span{ color:var(--gold-soft); }
+  .lock-hero p{ font-size:16px; line-height:1.7; color:rgba(255,255,255,.82); margin:0 0 26px; max-width:480px; }
+  .lock-hero ul{ list-style:none; padding:0; margin:0; display:flex; flex-wrap:wrap; gap:10px; }
+  .lock-hero li{
+    font-size:13px; color:#fff; padding:8px 14px; border-radius:12px;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  }
+  .lock-card{
+    width:400px; max-width:100%; padding:40px 36px 30px; border-radius:22px;
+    background:rgba(255,255,255,.93);
+    backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+    border:1px solid rgba(255,255,255,.7);
+    box-shadow:0 30px 80px rgba(0,0,0,.45);
+  }
+  .lock-card .logo-circle{ width:84px; height:84px; box-shadow:0 0 0 6px rgba(182,130,53,.12); }
+  .lock-card h1{ font-size:26px; }
+  .lock-card input{
+    padding:13px 15px; border-radius:12px; background:#fbfaf7; border-color:#e2dccd;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .lock-card input:focus{ border-color:var(--gold); box-shadow:0 0 0 4px rgba(182,130,53,.15); background:#fff; }
+  .lock-card button{
+    padding:13px 14px; border-radius:12px;
+    background:linear-gradient(180deg, #2c2a27, #1c1b19);
+    box-shadow:0 6px 16px rgba(28,27,25,.25);
+    transition:transform .12s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .lock-card button:hover:not(:disabled){
+    background:linear-gradient(180deg, #c8964a, #b07d30); color:#1c1b19;
+    transform:translateY(-1px); box-shadow:0 10px 22px rgba(176,125,48,.35);
+  }
+  .lock-card .link-btn, .lock-card .link-btn:hover:not(:disabled){ background:none; box-shadow:none; transform:none; }
+  .lock-step{ background:#fff; }
+  @media (max-width:900px){
+    #lockScreen{
+      grid-template-columns:1fr; justify-items:center; align-content:end; gap:0;
+      padding:40vh 16px 20px; background-image:var(--photo-m); background-position:center top; background-size:auto 62vh;
+      background-color:#1a1917;
+    }
+    #lockScreen::before{ background:linear-gradient(180deg, rgba(18,17,15,.15) 0%, rgba(18,17,15,.35) 35%, #1a1917 62%); }
+    .lock-hero{ display:none; }
+    .lock-card{ padding:34px 22px 26px; }
+  }
+
+  /* ---------- Cabecera ---------- */
+  header.top{
+    background:rgba(24,23,21,.86);
+    backdrop-filter:blur(14px) saturate(150%); -webkit-backdrop-filter:blur(14px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,.08);
+    padding:12px clamp(16px, 4vw, 40px);
+  }
+  .btn-ghost{ border-radius:30px; padding:8px 18px; transition:all .15s; }
+  .btn-ghost:hover{ background:rgba(217,173,99,.12); }
+  .user-email{
+    padding:6px 12px; border-radius:30px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.1);
+  }
+
+  /* ---------- Portada con la foto ---------- */
+  .hero{
+    position:relative; isolation:isolate; overflow:hidden; color:#fff;
+    background:#1a1917 var(--photo) center 40% / cover no-repeat;
+    padding:clamp(48px, 8vw, 96px) clamp(16px, 4vw, 40px) clamp(90px, 10vw, 120px);
+  }
+  .hero::before{
+    content:""; position:absolute; inset:0; z-index:-1;
+    background:
+      linear-gradient(95deg, rgba(18,17,15,.90) 0%, rgba(18,17,15,.66) 50%, rgba(18,17,15,.30) 100%),
+      linear-gradient(0deg, rgba(18,17,15,.5), rgba(18,17,15,0) 50%);
+  }
+  .hero-inner{ max-width:1100px; margin:0 auto; }
+  .hero .eyebrow{
+    color:#f1d7a6; background:rgba(255,255,255,.08); border-color:rgba(241,215,166,.45);
+    letter-spacing:1.1px; text-transform:uppercase; font-size:11.5px; padding:6px 14px;
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  }
+  .hero h1.page-title{ color:#fff; font-size:clamp(36px, 5vw, 60px); line-height:1.02; margin:6px 0 14px; }
+  .hero h1.page-title span{ color:var(--gold-soft); }
+  .hero p.lead{ color:rgba(255,255,255,.84); text-align:left; max-width:620px; font-size:16px; }
+  .hero p.lead a{ color:#f1d7a6; }
+  .hero-stats{ display:flex; flex-wrap:wrap; gap:12px; margin-top:28px; }
+  .stat{
+    min-width:150px; padding:14px 18px; border-radius:16px;
+    background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  }
+  .stat b{ display:block; font-family:'Cormorant Garamond',Georgia,serif; font-size:30px; line-height:1; color:#fff; }
+  .stat span{ font-size:12px; color:rgba(255,255,255,.72); letter-spacing:.3px; }
+  .stat[hidden]{ display:none; }
+
+  /* ---------- Contenido ---------- */
+  main{ max-width:1100px; padding:0 clamp(16px, 4vw, 40px) 80px; position:relative; margin-top:-56px; }
+  .doc-toolbar{
+    display:flex; align-items:center; gap:12px; margin-bottom:26px;
+    background:#fff; border:1px solid var(--border); border-radius:var(--radius-lg);
+    padding:10px 12px 10px 18px; box-shadow:var(--shadow-lift);
+  }
+  .doc-toolbar svg{ flex-shrink:0; color:var(--muted); }
+  .doc-toolbar input{
+    flex:1; min-width:0; border:none; outline:none; background:none;
+    font-family:'Lora',serif; font-size:15px; color:var(--text); padding:8px 0;
+  }
+  .doc-toolbar .hint{ font-size:12px; color:var(--muted); white-space:nowrap; padding-right:6px; }
+  .doc-noresults{ display:none; text-align:center; color:var(--muted); font-style:italic; padding:30px 0; }
+  .doc-noresults.show{ display:block; }
+
+  .cat-title{ font-size:23px; color:var(--ink); margin:8px 0 14px; }
+  .tag-count{ background:#f3e7cf; color:#7a5a1d; }
+  .doc-card{
+    border-radius:var(--radius-lg); border-color:#ebe5d8; box-shadow:var(--shadow-soft); margin-bottom:38px;
+  }
+  .doc-row{ padding:16px 22px 16px 18px; gap:16px; transition:background .15s ease; }
+  .doc-row:hover{ background:linear-gradient(90deg, #fbf6ec, #fff 70%); }
+  .doc-row:hover .doc-open{ transform:translateX(3px); }
+  .doc-open{ transition:transform .15s ease; }
+  .doc-lead{ display:flex; align-items:center; gap:14px; min-width:0; flex:1; }
+  .doc-icon{
+    width:42px; height:50px; flex-shrink:0; position:relative; border-radius:8px;
+    background:linear-gradient(160deg, #fff7ea, #f3e2c2); border:1px solid #ecd6ad;
+    display:flex; align-items:flex-end; justify-content:center; padding-bottom:7px;
+    font:700 10px/1 'Lora',serif; letter-spacing:.6px; color:#9a6a22;
+  }
+  .doc-icon::before{
+    content:""; position:absolute; top:-1px; right:-1px; width:13px; height:13px;
+    background:linear-gradient(225deg, #f4f1ea 50%, #e7cf9f 50%); border-bottom-left-radius:4px;
+  }
+  .doc-row:hover .doc-icon{ border-color:var(--gold-soft); }
+  .tag-period{ background:#faf8f3; }
+
+  .section-head{ display:flex; align-items:end; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .jefes-grid{ grid-template-columns:repeat(auto-fill, minmax(250px,1fr)); gap:14px; }
+  .jefe-card{
+    display:flex; align-items:center; gap:13px; padding:14px 16px; border-radius:14px;
+    border-color:#ebe5d8; box-shadow:var(--shadow-soft); transition:transform .15s, box-shadow .15s;
+  }
+  .jefe-card:hover{ transform:translateY(-2px); box-shadow:var(--shadow-lift); }
+  .jefe-avatar{
+    width:42px; height:42px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(145deg, #2c2a27, #45403a); color:#f1d7a6;
+    font:600 14px/1 'Lora',serif; letter-spacing:.5px;
+  }
+  .jefe-text{ min-width:0; }
+  .jefe-servicio{ font-size:12px; text-transform:uppercase; letter-spacing:.6px; color:#9a6a22; }
+  .jefe-nombre{ font-size:14px; color:var(--ink); }
+
+  .legal-notice{
+    background:linear-gradient(180deg, #fff, #faf7f0); border-radius:var(--radius-lg);
+    border-color:#ebe5d8; box-shadow:var(--shadow-soft); padding:26px 30px;
+  }
+  .admin-bar{ border-radius:var(--radius-lg); box-shadow:var(--shadow-soft); }
+  .modal-card{ border-radius:20px; }
+  .modal{ backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+
+  @media (max-width:560px){
+    .hero{ background-image:var(--photo-m); padding-top:36px; }
+    .hero p.lead{ font-size:14.5px; }
+    .hero-stats{ display:grid; grid-template-columns:repeat(auto-fit, minmax(0,1fr)); gap:8px; }
+    .stat{ min-width:0; padding:11px 12px; }
+    .stat b{ font-size:22px; }
+    .stat span{ font-size:11px; }
+    .doc-row{ flex-wrap:wrap; row-gap:8px; }
+    .doc-side{ width:100%; padding-left:48px; }
+    .doc-open{ margin-left:auto; }
+    .doc-desc{ white-space:normal; }
+    main{ margin-top:-44px; }
+    .doc-toolbar .hint{ display:none; }
+    .doc-icon{ width:34px; height:42px; font-size:9px; }
+    .doc-row{ padding:14px 14px; }
+    .legal-notice{ padding:20px 18px; }
+  }
 </style>
 </head>
 <body class="checking">
 
   <!-- ============ PANTALLA DE ACCESO ============ -->
   <div id="lockScreen">
+    <div class="lock-hero" aria-hidden="true">
+      <span class="lh-tag">Centro de Salud CLAS La Querencia · Huaral</span>
+      <h2>Portal de Documentos <span>de Gestión</span></h2>
+      <p>Planes, informes, inventarios y programación del personal del CLAS Agregado La Querencia, en un solo lugar y con acceso solo para el personal autorizado.</p>
+      <ul>
+        <li>Acceso verificado por correo</li>
+        <li>Documentos con marca de agua</li>
+        <li>Registro de cada ingreso</li>
+      </ul>
+    </div>
     <div class="lock-card">
       <div class="logo-circle"><img src="docs/logo.png" alt="Logo CLAS Agregado La Querencia"></div>
       <h1>CLAS Agregado La Querencia</h1>
@@ -618,18 +836,30 @@
       <button class="btn-ghost" id="lockBtn">Cerrar sesión</button>
     </header>
 
-    <main>
-      <span class="eyebrow">Solo lectura · Uso institucional</span>
-      <h1 class="page-title">Documentos de gestión</h1>
-      <p class="lead">
-        Repositorio de consulta permanente con los documentos que sustentan la gestión administrativa del CLAS.
-        Se actualiza mensualmente. Cada documento se visualiza dentro de este portal, página por página; la
-        impresión, la descarga y el uso compartido están deshabilitados. Cualquier consulta, escribir a
-        <a href="mailto:claslaquerencia@gmail.com">claslaquerencia@gmail.com</a>.
-      </p>
-      <p class="view-only-note">Haz clic sobre un documento para abrirlo en el visor. Usa las flechas para pasar de página y "Cerrar" para volver al listado.</p>
+    <section class="hero">
+      <div class="hero-inner">
+        <span class="eyebrow">Uso institucional · Acceso restringido</span>
+        <h1 class="page-title">Documentos <span>de gestión</span></h1>
+        <p class="lead">
+          Repositorio de consulta permanente con los documentos que sustentan la gestión del CLAS Agregado
+          La Querencia. Se actualiza mensualmente. Cada documento se abre en el visor del portal; la descarga
+          y la impresión solo están disponibles en los documentos autorizados. Consultas:
+          <a href="mailto:claslaquerencia@gmail.com">claslaquerencia@gmail.com</a>.
+        </p>
+        <div class="hero-stats">
+          <div class="stat"><b id="statDocs">–</b><span>Documentos</span></div>
+          <div class="stat"><b id="statCats">–</b><span>Secciones</span></div>
+          <div class="stat"><b id="statLast">–</b><span>Última publicación</span></div>
+        </div>
+      </div>
+    </section>
 
-      <hr class="rule">
+    <main>
+      <div class="doc-toolbar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="docSearch" placeholder="Buscar documento por título, descripción o período" aria-label="Buscar documento">
+        <span class="hint">Haz clic en un documento para abrirlo</span>
+      </div>
 
       <div class="admin-bar" id="adminBar" hidden>
         <p><strong>Modo administración.</strong> Los cambios se publican al instante para todo el personal. Usa ✎ para editar, ↑ ↓ para ordenar y 🗑 para quitar.</p>
@@ -643,6 +873,7 @@
       </div>
 
       <div id="categorias"></div>
+      <p class="doc-noresults" id="docNoResults">No hay documentos que coincidan con la búsqueda.</p>
 
       <hr class="rule">
 
@@ -779,7 +1010,7 @@
   }
   function showLock(){
     portal.style.display = "none";
-    lockScreen.style.display = "flex";
+    lockScreen.style.display = "grid";
   }
 
   /* ---- Ingreso: 1) correo  2) código enviado al correo  3) clave — todo validado en el servidor ---- */
@@ -1107,6 +1338,43 @@
     });
   }
 
+  /* ---- Buscador y cifras de la portada ---- */
+  var docSearch = document.getElementById("docSearch");
+  function norm(t){ return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function applyDocFilter(){
+    var q = norm(docSearch.value.trim());
+    var any = false;
+    Array.prototype.forEach.call(document.querySelectorAll("#categorias > div"), function(sec){
+      var rows = sec.querySelectorAll(".doc-row");
+      var visible = 0;
+      Array.prototype.forEach.call(rows, function(r){
+        var ok = !q || norm(r.dataset.q).indexOf(q) >= 0;
+        r.style.display = ok ? "" : "none";
+        if(ok) visible++;
+      });
+      // En modo administración se ven todas las secciones, aunque estén vacías
+      sec.style.display = (!q || visible || adminOn) ? "" : "none";
+      if(visible) any = true;
+    });
+    document.getElementById("docNoResults").classList.toggle("show", !!q && !any);
+  }
+  docSearch.addEventListener("input", applyDocFilter);
+
+  function renderStats(){
+    var docs = 0, last = 0;
+    catalog.categorias.forEach(function(c){
+      docs += c.docs.length;
+      c.docs.forEach(function(d){ if(d.addedAt && d.addedAt > last) last = d.addedAt; });
+    });
+    document.getElementById("statDocs").textContent = docs;
+    document.getElementById("statCats").textContent = catalog.categorias.length;
+    var lastEl = document.getElementById("statLast");
+    lastEl.textContent = last
+      ? new Date(last).toLocaleDateString("es-PE", { day:"numeric", month:"short", year:"numeric" }).replace(".", "")
+      : "";
+    lastEl.parentNode.hidden = !last;
+  }
+
   function renderAll(){
     adminBtn.hidden = !isAdmin;
     adminBtn.textContent = adminOn ? "Terminar edición" : "Administrar";
@@ -1114,6 +1382,8 @@
     document.body.classList.toggle("admin-on", adminOn);
     renderCategorias();
     renderJefes();
+    renderStats();
+    applyDocFilter();
   }
 
   adminBtn.addEventListener("click", function(){
@@ -1151,6 +1421,9 @@
         row.setAttribute("role", "button");
         row.tabIndex = 0;
 
+        row.dataset.q = [doc.titulo, doc.descripcion, doc.periodo].join(" ").toLowerCase();
+        var docLead = el("div", "doc-lead");
+        docLead.appendChild(el("div", "doc-icon", "PDF"));
         var docMain = el("div", "doc-main");
         var docTitle = el("div", "doc-title", doc.titulo);
         if(isNew(doc)) docTitle.appendChild(el("span", "tag-new", "Nuevo"));
@@ -1169,7 +1442,8 @@
         dt.appendChild(toolBtn("🗑", "Quitar documento", function(){ deleteDoc(cat.id, doc.id); }, { cls:"danger" }));
         docSide.appendChild(dt);
 
-        row.appendChild(docMain);
+        docLead.appendChild(docMain);
+        row.appendChild(docLead);
         row.appendChild(docSide);
         row.addEventListener("click", function(){ openViewer(doc); });
         row.addEventListener("keydown", function(e){
@@ -1182,13 +1456,23 @@
     });
   }
 
+  // "Lic. Enf. Veronika G. Salvador Rojas" → "VS" (se omiten títulos e iniciales con punto)
+  function initials(nombre){
+    var words = String(nombre).split(/\s+/).filter(function(w){ return w && !/\.$/.test(w) && /^[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(w); });
+    var pick = words.length > 2 ? [words[0], words[words.length - 2]] : words.slice(0, 2);
+    return pick.map(function(w){ return w.charAt(0).toUpperCase(); }).join("") || "·";
+  }
+
   function renderJefes(){
     var grid = document.getElementById("jefesGrid");
     grid.innerHTML = "";
     catalog.jefes.forEach(function(j){
       var c = el("div", "jefe-card");
-      c.appendChild(el("div", "jefe-servicio", j.servicio));
-      c.appendChild(el("div", "jefe-nombre", j.nombre));
+      c.appendChild(el("div", "jefe-avatar", initials(j.nombre || j.servicio)));
+      var t = el("div", "jefe-text");
+      t.appendChild(el("div", "jefe-servicio", j.servicio));
+      t.appendChild(el("div", "jefe-nombre", j.nombre));
+      c.appendChild(t);
       grid.appendChild(c);
     });
   }

@@ -7,7 +7,7 @@ async function lastLogins(env) {
   const list = await env.AUTH_KV.list({ prefix: 'acc:', limit: 1000 });
   list.keys.forEach(k => {
     const m = k.metadata;
-    if (m && m.correo && !out[m.correo]) out[m.correo] = m.fecha;
+    if (m && m.correo && !m.accion && !out[m.correo]) out[m.correo] = m.fecha;
   });
   return out;
 }

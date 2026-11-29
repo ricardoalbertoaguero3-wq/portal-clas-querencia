@@ -60,10 +60,13 @@ no permite ingresar.
     siga en la lista. Sin ella responde 401.
   - "Cerrar sesión" borra la sesión; para volver a entrar se repiten los
     tres pasos.
-- **Visor:** cada documento se abre en un visor propio (PDF.js), página por
-  página, también en celulares, con zoom (− / +), flechas del teclado y
-  deslizamiento lateral en pantallas táctiles. No hay botón de descarga ni
-  impresión porque el visor es código propio del portal.
+- **Visor:** cada documento se abre en un visor propio (PDF.js), con las
+  páginas una debajo de otra y desplazamiento vertical continuo (rueda del
+  mouse, barra o deslizando el dedo), también en celulares. Tiene zoom
+  (− / +), botones ↑ ↓ para saltar de página y el indicador «n / total».
+  Solo se dibujan las páginas cercanas a la vista, para no agotar la memoria. Por defecto no hay descarga ni
+  impresión; el administrador puede habilitarlas documento por documento
+  (ver «Descarga e impresión»).
 - **Marca de agua:** cada página lleva el correo de quien la visualiza y la
   fecha, de modo que una captura de pantalla identifica a su autor.
 - **Protecciones del navegador:** clic derecho deshabilitado, atajos
@@ -85,6 +88,7 @@ tocar GitHub ni el código.
 | Subir documentos | **⬆ Subir documentos** (o **+ Subir aquí** en una sección) → arrastrar uno o varios PDF → revisar título, período y sección de cada uno → **Publicar** |
 | Editar título, descripción o período | ✎ en el documento |
 | Mover a otra sección | ✎ en el documento → elegir otra **Sección** |
+| Habilitar descarga o impresión | ✎ en el documento → **Descarga** / **Impresión** → *Permitida* |
 | Ordenar | ↑ ↓ en el documento o en la sección |
 | Quitar un documento | 🗑 en el documento (pide confirmación) |
 | Crear, renombrar o eliminar secciones | **+ Nueva sección**; ✎ y 🗑 junto al nombre (solo se elimina una sección vacía) |
@@ -94,6 +98,22 @@ tocar GitHub ni el código.
 | Bloquear o devolver el acceso | **👥 Accesos** → **Desactivar** / **Reactivar** |
 | Quitar un acceso | **👥 Accesos** → 🗑 (pide confirmación) |
 | Ver quién ingresó | **Registro de ingresos** (últimos 200, se conservan 90 días) |
+
+#### Descarga e impresión
+- Se habilitan **por documento** y valen para todo el personal con acceso. Por
+  defecto, ningún documento las permite. En la lista, el documento muestra la
+  etiqueta *Descargable* / *Imprimible*.
+- En el visor aparecen los botones **⬇ Descargar** y **🖨 Imprimir**. Con la
+  impresión habilitada, Ctrl+P también imprime.
+- **Marca de agua:** el PDF descargado lleva en cada página el correo de quien
+  lo descarga y la fecha, más una línea al pie. Lo impreso lleva la misma
+  marca del visor. Se imprime como imagen a ~150 ppp; la orientación
+  (vertical u horizontal) se elige en la ventana de impresión.
+- **Registro:** cada descarga e impresión queda en **Registro de ingresos**
+  (columna *Acción*) antes de entregarse; si no se puede registrar, no se
+  entrega. Máximo 60 por persona por hora.
+- Al quitar el permiso, los botones desaparecen cuando la persona recarga la
+  página, y el servidor ya no registra ni autoriza la acción.
 
 #### Accesos
 - **Roles:** *Consulta* (solo ve documentos) o *Administrador* (sube documentos

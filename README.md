@@ -108,6 +108,20 @@ tocar GitHub ni el código.
 | Quitar un acceso | **👥 Accesos** → 🗑 (pide confirmación) |
 | Ver quién ingresó | **Registro de ingresos** (últimos 200, se conservan 90 días) |
 
+#### Orientación (programación del rol)
+- Una sección puede mostrar sus documentos **en horizontal**: ✎ junto al nombre
+  de la sección → **Orientación de los documentos**. Toda sección cuyo nombre
+  contenga «Rol» (por ejemplo, *Programación del Rol (RR.HH.)*) ya viene en
+  horizontal, así que cada rol que se suba se ve apaisado sin hacer nada.
+- En una sección horizontal, cada página vertical se endereza sola: el portal
+  lee hacia dónde corre el texto y la gira a la derecha, a la izquierda o 180°.
+  Si el texto ya está derecho (documento vertical de verdad), no la gira. En
+  un escaneo o foto sin texto, la gira 90° a la derecha.
+- Si un documento queda de costado o de cabeza: ✎ en el documento → **Giro de
+  las páginas** (sin girar, 90° a la derecha, 90° a la izquierda o 180°).
+- El giro se aplica también al imprimir y al descargar. En el visor, el botón
+  **⟳** gira la vista 90° solo para quien lo pulsa.
+
 #### Descarga e impresión
 - Se habilitan **por documento** y valen para todo el personal con acceso. Por
   defecto, ningún documento las permite. En la lista, el documento muestra la

@@ -132,6 +132,13 @@ tocar GitHub ni el código.
   lo descarga y la fecha, más una línea al pie. Lo impreso lleva la misma
   marca del visor. Se imprime como imagen a ~150 ppp; la orientación
   (vertical u horizontal) se elige en la ventana de impresión.
+- **Permiso de cada persona:** en **👥 Accesos** → ✎, los campos **Descarga de
+  documentos** e **Impresión de documentos**:
+  *Según el documento* (por defecto: solo en los documentos habilitados),
+  *En todos los documentos* o *No permitida* (aunque el documento lo permita).
+  En los accesos fijos (Cloudflare), el ✎ cambia solo estos dos permisos. La
+  lista muestra las etiquetas *✓ descarga en todos*, *Sin impresión*, etc. El
+  servidor valida el permiso antes de entregar el archivo.
 - **Registro:** cada descarga e impresión queda en **Registro de ingresos**
   (columna *Acción*) antes de entregarse; si no se puede registrar, no se
   entrega. Máximo 60 por persona por hora.
@@ -147,7 +154,8 @@ tocar GitHub ni el código.
 - **Accesos fijos:** los correos de `ALLOWED_EMAILS` y `ADMIN_EMAILS` aparecen
   como *Fijo* y solo se cambian en Cloudflare. Así el portal nunca se queda
   sin administrador.
-- **Protección:** nadie puede cambiar ni quitar su propio acceso desde el panel.
+- **Protección:** nadie puede cambiar ni quitar su propio acceso (ni sus propios
+  permisos) desde el panel.
 - **Qué comunicar a la persona:** la dirección del portal y la clave
   institucional. El código le llega solo a su correo. El portal **no** envía
   un aviso de alta.

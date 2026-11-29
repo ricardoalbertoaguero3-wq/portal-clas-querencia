@@ -514,8 +514,27 @@
   .viewer-loading{ color:#d8d3c9; font-size:14px; padding-top:60px; }
   .viewer-zoom-label{ font-size:12px; color:#d8d3c9; min-width:42px; text-align:center; }
 
+  /* Botones de descarga / impresión del visor (solo si el documento lo permite) */
+  .viewer-act{
+    background:transparent; border:1px solid rgba(217,173,99,0.7); color:var(--gold-soft);
+    padding:6px 12px; border-radius:20px; font-family:'Lora',serif; font-size:12.5px; cursor:pointer; white-space:nowrap;
+  }
+  .viewer-act:hover:not(:disabled){ background:var(--gold); border-color:var(--gold); color:var(--ink); }
+  .viewer-act:disabled{ opacity:.5; cursor:default; }
+  .viewer-acts{ display:flex; gap:8px; align-items:center; }
+  .tag-perm{
+    font-size:11px; color:#2f6b45; background:#e9f4ec; border:1px solid #bfdcc8;
+    padding:2px 8px; border-radius:20px; white-space:nowrap;
+  }
+  #printArea{ display:none; }
+
   @media print{
-    body::before{
+    @page{ margin:0; }
+    body.print-mode > *:not(#printArea){ display:none !important; }
+    body.print-mode #printArea{ display:block !important; }
+    body.print-mode #printArea img{ display:block; width:100%; height:auto; break-after:page; page-break-after:always; }
+    body.print-mode #printArea img:last-child{ break-after:auto; page-break-after:auto; }
+    body:not(.print-mode)::before{
       content:"Impresión deshabilitada — este portal es de solo lectura institucional.";
       display:block;
       font-family:sans-serif;
@@ -523,8 +542,8 @@
       padding:60px;
       text-align:center;
     }
-    body *{ visibility:hidden !important; }
-    body::before{ visibility:visible !important; }
+    body:not(.print-mode) *{ visibility:hidden !important; }
+    body:not(.print-mode)::before{ visibility:visible !important; }
   }
 
   @media (max-width:560px){
@@ -689,7 +708,11 @@
         <span class="viewer-zoom-label" id="zoomLabel">100%</span>
         <button id="zoomIn" title="Ampliar">+</button>
       </div>
-      <span class="vflag">Solo lectura · sin descarga ni impresión</span>
+      <div class="viewer-acts">
+        <button class="viewer-act" id="dlBtn" type="button" hidden>⬇ Descargar</button>
+        <button class="viewer-act" id="printBtn" type="button" hidden>🖨 Imprimir</button>
+        <span class="vflag" id="viewerFlag">Solo lectura · sin descarga ni impresión</span>
+      </div>
       <button class="viewer-close" id="viewerClose" title="Cerrar">✕</button>
     </div>
     <div class="viewer-body" id="viewerBody">
@@ -697,6 +720,8 @@
       <canvas id="pdfCanvas" style="display:none;"></canvas>
     </div>
   </div>
+
+<div id="printArea" aria-hidden="true"></div>
 
 <script>
 (function(){
@@ -779,7 +804,9 @@
     propio: "No puedes cambiar ni quitar tu propio acceso. Pídelo a otro administrador.",
     existe: "Ese correo ya tiene acceso. Búscalo en la lista para editarlo.",
     "no-existe": "Ese acceso ya no existe. La lista se actualizó.",
-    lleno: "Se alcanzó el máximo de 300 accesos."
+    lleno: "Se alcanzó el máximo de 300 accesos.",
+    "no-permitido": "Este documento ya no permite esa acción. Recarga la página.",
+    "no-doc": "El documento ya no está disponible. Recarga la página."
   };
   function errorText(res){
     var msg = ERRORS[res && res.error] || "No se pudo completar la operación. Intenta nuevamente.";
@@ -1047,6 +1074,11 @@
     return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
   }
 
+  // "Descargable · Imprimible" según los permisos del documento
+  function permLabel(doc){
+    return [doc.descarga ? "Descargable" : "", doc.impresion ? "Imprimible" : ""].filter(Boolean).join(" · ");
+  }
+
   function isNew(doc){
     return doc.addedAt && (Date.now() - doc.addedAt) < NEW_DAYS * 86400000;
   }
@@ -1119,6 +1151,8 @@
 
         var docSide = el("div", "doc-side");
         if(doc.periodo) docSide.appendChild(el("span", "tag-period", doc.periodo));
+        var perms = permLabel(doc);
+        if(perms) docSide.appendChild(el("span", "tag-perm", perms));
         docSide.appendChild(el("span", "doc-open", "Ver documento →"));
         var dt = el("span", "doc-tools");
         dt.appendChild(toolBtn("✎", "Editar datos del documento", function(){ editDoc(cat.id, doc.id); }));
@@ -1164,7 +1198,7 @@
       jefes: draft.jefes,
       categorias: draft.categorias.map(function(c){
         return { id:c.id, nombre:c.nombre, docs:c.docs.map(function(d){
-          return { id:d.id, titulo:d.titulo, descripcion:d.descripcion, periodo:d.periodo };
+          return { id:d.id, titulo:d.titulo, descripcion:d.descripcion, periodo:d.periodo, descarga:!!d.descarga, impresion:!!d.impresion };
         }) };
       })
     };
@@ -1326,7 +1360,15 @@
         { name:"titulo", label:"Título", value:doc.titulo, maxlength:160 },
         { name:"descripcion", label:"Descripción (opcional)", value:doc.descripcion, maxlength:300 },
         { name:"periodo", label:"Período", value:doc.periodo, maxlength:40, placeholder:"Ej: Setiembre 2026" },
-        { name:"seccion", label:"Sección", type:"select", options:categoryOptions(), value:catId }
+        { name:"seccion", label:"Sección", type:"select", options:categoryOptions(), value:catId },
+        { name:"descarga", label:"Descarga", type:"select", value: doc.descarga ? "si" : "no", options:[
+          { value:"no", label:"No permitida — solo se ve en el visor" },
+          { value:"si", label:"Permitida — se descarga con marca de agua" }
+        ] },
+        { name:"impresion", label:"Impresión", type:"select", value: doc.impresion ? "si" : "no", options:[
+          { value:"no", label:"No permitida" },
+          { value:"si", label:"Permitida — se imprime con marca de agua" }
+        ], hint:"Lo que se descargue o imprima lleva el correo de la persona y la fecha, y queda en el Registro de ingresos." }
       ],
       onSubmit: function(v){
         if(!v.titulo) return "El título no puede quedar vacío.";
@@ -1336,6 +1378,8 @@
           item.titulo = v.titulo;
           item.descripcion = v.descripcion;
           item.periodo = v.periodo;
+          item.descarga = v.descarga === "si";
+          item.impresion = v.impresion === "si";
           if(v.seccion !== catId){
             from.docs = from.docs.filter(function(x){ return x.id !== docId; });
             findCat(d, v.seccion).docs.unshift(item);
@@ -1402,16 +1446,19 @@
         var head = el("tr");
         head.appendChild(el("th", "", "Fecha y hora"));
         head.appendChild(el("th", "", "Correo"));
+        head.appendChild(el("th", "", "Acción"));
         table.appendChild(head);
+        var ACCIONES = { descarga:"Descargó", impresion:"Imprimió" };
         res.ingresos.forEach(function(i){
           var tr = el("tr");
           tr.appendChild(el("td", "", new Date(i.fecha).toLocaleString("es-PE", { dateStyle:"short", timeStyle:"short" })));
           tr.appendChild(el("td", "", i.correo));
+          tr.appendChild(el("td", "", i.accion ? ACCIONES[i.accion] + ": " + (i.doc || "") : "Ingreso"));
           table.appendChild(tr);
         });
         wrap.appendChild(table);
       }
-      openForm({ title:"Registro de ingresos", sub:"Últimos " + res.ingresos.length + " ingresos (se conservan 90 días).", wide:true, content:wrap });
+      openForm({ title:"Registro de ingresos", sub:"Últimos " + res.ingresos.length + " registros: ingresos, descargas e impresiones (se conservan 90 días).", wide:true, content:wrap });
     });
   }
 
@@ -1782,11 +1829,29 @@
     });
   }
 
+  var currentDoc = null;
+  var dlBtn = document.getElementById("dlBtn");
+  var printBtn = document.getElementById("printBtn");
+  var viewerFlag = document.getElementById("viewerFlag");
+
   function openViewer(doc){
+    currentDoc = doc;
+    dlBtn.hidden = !doc.descarga;
+    printBtn.hidden = !doc.impresion;
+    dlBtn.disabled = printBtn.disabled = false;
+    viewerFlag.textContent = doc.descarga || doc.impresion
+      ? "Con marca de agua de " + (accessEmail || "quien visualiza")
+      : "Solo lectura · sin descarga ni impresión";
     loadPdf(doc.titulo, doc.url, "No se pudo cargar el documento. Si el problema continúa, avisa al Área de Administración.");
   }
 
-  function drawWatermark(){
+  function watermarkText(){
+    return accessEmail
+      ? "CLAS AGREGADO LA QUERENCIA · " + accessEmail + " · " + new Date().toLocaleDateString("es-PE")
+      : "CLAS AGREGADO LA QUERENCIA · USO INTERNO · NO REPRODUCIR";
+  }
+
+  function drawWatermark(ctx, canvas){
     // La marca identifica a quien visualiza: una captura queda trazable a su correo
     var text = accessEmail
       ? "CLAS AGREGADO LA QUERENCIA · " + accessEmail + " · " + new Date().toLocaleDateString("es-PE")
@@ -1829,7 +1894,7 @@
       canvas.style.height = (unscaled.height * cssScale) + 'px';
       renderTask = page.render({ canvasContext: ctx, viewport: viewport });
       return renderTask.promise.then(function(){
-        drawWatermark();
+        drawWatermark(ctx, canvas);
         pageIndicator.textContent = num + " / " + pdf.numPages;
         prevBtn.disabled = (num <= 1);
         nextBtn.disabled = (num >= pdf.numPages);
@@ -1879,6 +1944,7 @@
   });
 
   function closeViewer(){
+    currentDoc = null;
     overlay.classList.remove("open");
     document.body.style.overflow = "";
     loadSeq++;
@@ -1908,6 +1974,158 @@
     if(e.key === "-" && !zoomOutBtn.disabled) zoomOutBtn.click();
   });
 
+  /* ---- Descarga e impresión (solo documentos habilitados por el administrador) ---- */
+  // Se registra en el servidor antes de entregar el archivo; si el registro falla, no se descarga ni imprime
+  function logActivity(accion){
+    return api("/api/activity", { accion:accion, docId:currentDoc.id }).then(function(res){
+      if(res && res.ok) return true;
+      if(res && res.error === "sesion"){ closeViewer(); accessEmail = null; checkSession(); return false; }
+      toast(errorText(res), true);
+      return false;
+    });
+  }
+
+  var pdfLibPromise = null;
+  function loadPdfLib(){
+    if(window.PDFLib) return Promise.resolve(window.PDFLib);
+    if(!pdfLibPromise) pdfLibPromise = new Promise(function(resolve, reject){
+      var sc = document.createElement("script");
+      sc.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
+      sc.onload = function(){ window.PDFLib ? resolve(window.PDFLib) : reject(new Error("pdf-lib")); };
+      sc.onerror = function(){ pdfLibPromise = null; reject(new Error("pdf-lib")); };
+      document.head.appendChild(sc);
+    });
+    return pdfLibPromise;
+  }
+
+  function fileName(titulo){
+    var base = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w\s-]+/g, " ")
+      .replace(/\s+/g, " ").trim().slice(0, 90);
+    return (base || "documento") + ".pdf";
+  }
+
+  // Descarga: el PDF original con marca de agua (correo y fecha) en cada página, generado en el navegador
+  dlBtn.addEventListener("click", function(){
+    if(!currentDoc || dlBtn.disabled) return;
+    var doc = currentDoc;
+    var label = dlBtn.textContent;
+    dlBtn.disabled = true;
+    dlBtn.textContent = "Preparando…";
+    logActivity("descarga").then(function(ok){
+      if(!ok) return;
+      return Promise.all([
+        loadPdfLib(),
+        fetch(doc.url, { credentials:"same-origin", cache:"no-store" }).then(function(r){
+          if(!r.ok) throw new Error("HTTP " + r.status);
+          return r.arrayBuffer();
+        })
+      ]).then(function(res){
+        var L = res[0];
+        return L.PDFDocument.load(res[1], { ignoreEncryption:true }).then(function(pdf){
+          return pdf.embedFont(L.StandardFonts.HelveticaBold).then(function(font){
+            var text = watermarkText();
+            var foot = "Descargado por " + (accessEmail || "") + " el " + new Date().toLocaleString("es-PE") + " · Uso institucional, no reproducir";
+            pdf.getPages().forEach(function(page){
+              var w = page.getWidth(), h = page.getHeight();
+              var size = Math.max(9, Math.round(w * 0.022));
+              var tw = font.widthOfTextAtSize(text, size);
+              for(var y = -h; y < h * 1.6; y += size * 7){
+                for(var x = -w; x < w * 1.4; x += tw + 50){
+                  page.drawText(text, { x:x, y:y, size:size, font:font, color:L.rgb(0.54, 0.23, 0.2), opacity:0.10, rotate:L.degrees(30) });
+                }
+              }
+              page.drawText(foot, { x:18, y:10, size:7, font:font, color:L.rgb(0.4, 0.4, 0.4), opacity:0.8 });
+            });
+            pdf.setProducer("Portal CLAS Agregado La Querencia");
+            return pdf.save();
+          });
+        });
+      }).then(function(bytes){
+        var url = URL.createObjectURL(new Blob([bytes], { type:"application/pdf" }));
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = fileName(doc.titulo);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+        toast("Descarga lista: «" + doc.titulo + "».");
+      });
+    }).catch(function(err){
+      console.error(err);
+      toast("No se pudo preparar la descarga. Intenta nuevamente.", true);
+    }).then(function(){
+      dlBtn.disabled = false;
+      dlBtn.textContent = label;
+    });
+  });
+
+  // Impresión: cada página se dibuja con la marca de agua y se imprime como imagen (~150 ppp)
+  var printArea = document.getElementById("printArea");
+  function clearPrint(){
+    document.body.classList.remove("print-mode");
+    Array.prototype.forEach.call(printArea.querySelectorAll("img"), function(img){ URL.revokeObjectURL(img.src); });
+    printArea.innerHTML = "";
+  }
+  window.addEventListener("afterprint", function(){ setTimeout(clearPrint, 500); });
+
+  printBtn.addEventListener("click", function(){
+    if(!currentDoc || !currentPdf || printBtn.disabled) return;
+    var pdf = currentPdf;
+    var label = printBtn.textContent;
+    printBtn.disabled = true;
+    printBtn.textContent = "Preparando…";
+    logActivity("impresion").then(function(ok){
+      if(!ok) return;
+      clearPrint();
+      var n = 0;
+      function next(){
+        if(pdf !== currentPdf) throw new Error("cerrado");
+        if(n >= pdf.numPages) return;
+        n++;
+        printBtn.textContent = "Preparando " + n + "/" + pdf.numPages;
+        return pdf.getPage(n).then(function(page){
+          var base = page.getViewport({ scale:1 });
+          var viewport = page.getViewport({ scale: Math.min(150 / 72, Math.sqrt(8e6 / (base.width * base.height))) });
+          var c = document.createElement("canvas");
+          c.width = viewport.width;
+          c.height = viewport.height;
+          var cx = c.getContext("2d");
+          cx.fillStyle = "#fff";
+          cx.fillRect(0, 0, c.width, c.height);
+          return page.render({ canvasContext:cx, viewport:viewport }).promise.then(function(){
+            drawWatermark(cx, c);
+            return new Promise(function(resolve){ c.toBlob(resolve, "image/jpeg", 0.85); });
+          }).then(function(blob){
+            var img = document.createElement("img");
+            img.src = URL.createObjectURL(blob);
+            img.alt = "";
+            printArea.appendChild(img);
+            c.width = c.height = 0;
+            return next();
+          });
+        });
+      }
+      return next().then(function(){
+        var imgs = printArea.querySelectorAll("img");
+        return Promise.all(Array.prototype.map.call(imgs, function(img){
+          return img.decode ? img.decode().catch(function(){}) : null;
+        }));
+      }).then(function(){
+        document.body.classList.add("print-mode");
+        window.print();
+      });
+    }).catch(function(err){
+      if(err && err.message === "cerrado") { clearPrint(); return; }
+      console.error(err);
+      clearPrint();
+      toast("No se pudo preparar la impresión. Intenta nuevamente.", true);
+    }).then(function(){
+      printBtn.disabled = false;
+      printBtn.textContent = label;
+    });
+  });
+
   /* ---- Protecciones del lado del navegador (disuasorias, no infalibles) ---- */
   document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   document.addEventListener("dragstart", function(e){ e.preventDefault(); });
@@ -1916,6 +2134,8 @@
     var ctrlOrCmd = e.ctrlKey || e.metaKey;
     if(ctrlOrCmd && (k === "p" || k === "s")){
       e.preventDefault();
+      // En un documento que lo permite, Ctrl+P imprime la versión con marca de agua
+      if(k === "p" && currentDoc && currentDoc.impresion && overlay.classList.contains("open")) printBtn.click();
     }
   });
 

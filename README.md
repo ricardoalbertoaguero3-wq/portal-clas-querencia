@@ -23,7 +23,8 @@ no permite ingresar.
 │   ├── _middleware.js   ← exige sesión para todo salvo la portada, el logo y la API de ingreso
 │   └── api/             ← ingreso (session, request-code, verify-code, login, logout),
 │                          catálogo, archivos subidos (file/) y administración (admin/)
-├── lib/auth.js          ← lista autorizada, códigos, límites de intentos y sesiones firmadas
+├── lib/auth.js          ← códigos, límites de intentos y sesiones firmadas
+├── lib/users.js         ← accesos (variables de Cloudflare + accesos creados en el panel) y roles
 ├── lib/catalog.js       ← catálogo de documentos (inicial y edición desde el panel)
 ├── apps-script/Code.gs  ← script de Google que envía los códigos por correo
 ├── _headers             ← cabeceras HTTP para Cloudflare Pages (GitHub Pages lo ignora)
@@ -42,7 +43,8 @@ no permite ingresar.
 ## Cómo funciona
 
 - **Acceso:**
-  - `/api/request-code`: si el correo está en `ALLOWED_EMAILS`, genera un
+  - `/api/request-code`: si el correo tiene acceso (está en `ALLOWED_EMAILS` /
+    `ADMIN_EMAILS` o tiene un acceso activo creado en el panel), genera un
     código de 6 dígitos, guarda solo su huella (hash) en Cloudflare KV y lo
     envía mediante Google Apps Script. Ante un correo no autorizado responde
     igual, sin enviar nada, para no revelar quién está en la lista.
@@ -72,8 +74,8 @@ no permite ingresar.
 
 ## Administración de documentos (desde el portal)
 
-Los correos incluidos en la variable `ADMIN_EMAILS` ven el botón
-**Administrar** en la cabecera del portal. Al pulsarlo aparece la barra de
+Los correos incluidos en la variable `ADMIN_EMAILS`, y los accesos con rol
+*Administrador* creados en el panel, ven el botón **Administrar** en la cabecera del portal. Al pulsarlo aparece la barra de
 administración y, junto a cada sección y documento, los botones ✎ ↑ ↓ 🗑.
 Los cambios se publican al instante para todo el personal; no hace falta
 tocar GitHub ni el código.
@@ -87,7 +89,26 @@ tocar GitHub ni el código.
 | Quitar un documento | 🗑 en el documento (pide confirmación) |
 | Crear, renombrar o eliminar secciones | **+ Nueva sección**; ✎ y 🗑 junto al nombre (solo se elimina una sección vacía) |
 | Lista de jefes de servicio | **Editar jefes de servicio** (una línea por servicio: `Servicio \| Nombre`) |
+| Dar acceso a una persona | **👥 Accesos → + Nuevo acceso** → correo, nombre, cargo, rol → **Crear acceso** |
+| Cambiar rol, nombre o cargo | **👥 Accesos** → ✎ en la persona |
+| Bloquear o devolver el acceso | **👥 Accesos** → **Desactivar** / **Reactivar** |
+| Quitar un acceso | **👥 Accesos** → 🗑 (pide confirmación) |
 | Ver quién ingresó | **Registro de ingresos** (últimos 200, se conservan 90 días) |
+
+#### Accesos
+- **Roles:** *Consulta* (solo ve documentos) o *Administrador* (sube documentos
+  y gestiona accesos). Antes de dar el rol de administrador se pide confirmación.
+- **Efecto inmediato:** un acceso nuevo puede pedir su código de inmediato. Uno
+  desactivado o quitado pierde la sesión en su siguiente acción (abrir un
+  documento, recargar).
+- **Accesos fijos:** los correos de `ALLOWED_EMAILS` y `ADMIN_EMAILS` aparecen
+  como *Fijo* y solo se cambian en Cloudflare. Así el portal nunca se queda
+  sin administrador.
+- **Protección:** nadie puede cambiar ni quitar su propio acceso desde el panel.
+- **Qué comunicar a la persona:** la dirección del portal y la clave
+  institucional. El código le llega solo a su correo. El portal **no** envía
+  un aviso de alta.
+- En la lista se ve el último ingreso de cada persona. Hasta 300 accesos.
 
 Detalles:
 - **Archivos:** solo PDF, de hasta 25 MB cada uno. Si un PDF pesa más,
@@ -160,8 +181,8 @@ En **portal-clas-querencia → Settings → Variables and Secrets**, en
 
 | Variable | Tipo | Valor |
 |---|---|---|
-| `ALLOWED_EMAILS` | Texto | correos autorizados separados por comas, p. ej. `persona1@gmail.com, persona2@gmail.com` |
-| `ADMIN_EMAILS` | Texto | correos que pueden administrar documentos (deben estar también en `ALLOWED_EMAILS`) |
+| `ALLOWED_EMAILS` | Texto | correos autorizados fijos, separados por comas (opcional: el resto se da de alta en el panel, **Accesos**) |
+| `ADMIN_EMAILS` | Texto | administradores fijos (al menos uno); tienen acceso aunque no figuren en `ALLOWED_EMAILS` |
 | `PORTAL_PASSWORD` | **Secreto** | la clave institucional (nueva; la anterior estuvo publicada en el código) |
 | `SESSION_SECRET` | **Secreto** | el secreto de sesión |
 | `MAIL_WEBHOOK_URL` | Texto | la URL `/exec` del paso 1.5 |
@@ -185,9 +206,10 @@ en **Settings → Pages**). Cloudflare Pages sigue publicando desde el
 repositorio privado.
 
 ### Mantenimiento
-- **Alta o baja de personal:** editar `ALLOWED_EMAILS` y hacer *Retry
-  deployment*. Quien salga de la lista pierde el acceso en su siguiente
-  acción, aunque tenga la sesión abierta.
+- **Alta o baja de personal:** desde el portal, **Administrar → 👥 Accesos**
+  (sin tocar Cloudflare). Para los accesos fijos: editar `ALLOWED_EMAILS` y
+  hacer *Retry deployment*. Quien sale de la lista pierde el acceso en su
+  siguiente acción, aunque tenga la sesión abierta.
 - **Cambio de clave:** cambiar `PORTAL_PASSWORD` y hacer *Retry
   deployment*. Todas las sesiones se cierran.
 - **Registro de ingresos:** en el portal, **Administrar → Registro de

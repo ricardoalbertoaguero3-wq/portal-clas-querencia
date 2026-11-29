@@ -15,7 +15,7 @@ export async function onRequestPost({ request, env }) {
 
   const key = `otp:${email}`;
   const rec = email ? await env.AUTH_KV.get(key, { type: 'json' }) : null;
-  if (!rec || rec.exp < now() || !isAllowed(email, env)) return json({ ok: false, error: 'expirado' }, 400);
+  if (!rec || rec.exp < now() || !(await isAllowed(email, env))) return json({ ok: false, error: 'expirado' }, 400);
 
   if (!/^\d{6}$/.test(code) || !(await safeEqual(await codeHash(email, code, env), rec.hash))) {
     rec.attempts += 1;

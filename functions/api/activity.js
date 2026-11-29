@@ -1,7 +1,9 @@
 import { isConfigured, getCookieEmail, clientIp, hit, json, readJson } from '../../lib/auth.js';
 import { getCatalog, findDoc } from '../../lib/catalog.js';
+import { getPermisos, puede } from '../../lib/users.js';
 
-// Registra una descarga o impresión antes de realizarla. Solo procede si el documento la tiene habilitada.
+// Registra una descarga o impresión antes de realizarla. Solo procede si la persona puede hacerla:
+// según su permiso (todos / según el documento / no) y, en el caso por defecto, el del documento.
 // Queda en el mismo registro que los ingresos (se ve en el panel; se conserva 90 días).
 const PERMISO = { descarga: 'descarga', impresion: 'impresion' };
 
@@ -16,7 +18,7 @@ export async function onRequestPost({ request, env }) {
 
   const doc = findDoc(await getCatalog(env), String(body.docId || ''));
   if (!doc) return json({ ok: false, error: 'no-doc' }, 404);
-  if (!doc[PERMISO[accion]]) return json({ ok: false, error: 'no-permitido' }, 403);
+  if (!puede(await getPermisos(email, env), doc, PERMISO[accion])) return json({ ok: false, error: 'no-permitido' }, 403);
 
   if (!(await hit(env, `rl:act:${email}`, 60, 3600))) return json({ ok: false, error: 'limite' }, 429);
 

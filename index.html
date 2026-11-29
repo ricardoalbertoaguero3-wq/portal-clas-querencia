@@ -386,6 +386,8 @@
   .acc-badge.admin{ border-color:var(--gold-soft); color:#7a5a1d; background:#fff3dc; }
   .acc-badge.off{ border-color:#e3b4ad; color:var(--danger); background:#fbeeec; }
   .acc-badge.me{ border-color:var(--ink); color:var(--ink); }
+  .acc-badge.perm{ border-color:#bfdcc8; color:#2f6b45; background:#e9f4ec; }
+  .acc-badge.noperm{ border-color:#e3c9b4; color:#8a5a32; background:#fbf2ea; }
   .acc-tools{ display:flex; gap:4px; flex-shrink:0; }
   .acc-tools .tool-btn{ display:inline-flex; }
   .acc-note{ font-size:11.5px; color:var(--muted); flex-shrink:0; text-align:right; max-width:110px; }
@@ -1315,8 +1317,17 @@
   }
 
   // "Descargable · Imprimible" según los permisos del documento
+  // Lo que esta persona puede hacer con el documento: su permiso (todos / según documento / no)
+  var userPerms = { descarga:"documento", impresion:"documento" };
+  function canDo(doc, accion){
+    var p = userPerms[accion];
+    return p === "todos" || (p === "documento" && !!doc[accion]);
+  }
+  // En modo administración se ve la configuración del documento; si no, lo que la persona puede hacer
   function permLabel(doc){
-    return [doc.descarga ? "Descargable" : "", doc.impresion ? "Imprimible" : ""].filter(Boolean).join(" · ");
+    var dl = adminOn ? doc.descarga : canDo(doc, "descarga");
+    var pr = adminOn ? doc.impresion : canDo(doc, "impresion");
+    return [dl ? "Descargable" : "", pr ? "Imprimible" : ""].filter(Boolean).join(" · ");
   }
 
   function isNew(doc){
@@ -1328,6 +1339,7 @@
       if(res && res.ok){
         catalog = res.catalog;
         isAdmin = !!res.admin;
+        if(res.permisos) userPerms = res.permisos;
         if(!isAdmin) adminOn = false;
         renderAll();
       } else if(res && res.error === "sesion"){
@@ -1862,11 +1874,20 @@
     var badges = el("div", "acc-badges");
     badges.appendChild(el("span", "acc-badge" + (u.rol === "admin" ? " admin" : ""), u.rol === "admin" ? "Administrador" : "Consulta"));
     if(!u.activo) badges.appendChild(el("span", "acc-badge off", "Desactivado"));
+    [["descarga", "descarga"], ["impresion", "impresión"]].forEach(function(x){
+      if(u[x[0]] === "todos") badges.appendChild(el("span", "acc-badge perm", "✓ " + x[1] + " en todos"));
+      if(u[x[0]] === "no") badges.appendChild(el("span", "acc-badge noperm", "Sin " + x[1]));
+    });
     if(u.email === acc.yo) badges.appendChild(el("span", "acc-badge me", "Tú"));
     main.appendChild(badges);
     row.appendChild(main);
 
-    if(u.fijo){
+    if(u.fijo && u.email !== acc.yo){
+      var ft = el("div", "acc-tools");
+      ft.appendChild(el("span", "acc-note", "Fijo (Cloudflare)"));
+      ft.appendChild(toolBtn("✎", "Permisos de descarga e impresión", function(){ editPermisosFijo(u); }));
+      row.appendChild(ft);
+    } else if(u.fijo){
       row.appendChild(el("span", "acc-note", "Fijo · se cambia en Cloudflare"));
     } else if(u.email === acc.yo){
       row.appendChild(el("span", "acc-note", "Tu propio acceso"));
@@ -1920,7 +1941,17 @@
         { name:"estado", label:"Estado", type:"select", value: nuevo || u.activo ? "activo" : "inactivo", options:[
           { value:"activo", label:"Activo — puede ingresar" },
           { value:"inactivo", label:"Desactivado — no puede ingresar" }
-        ] }
+        ] },
+        { name:"descarga", label:"Descarga de documentos", type:"select", value: nuevo ? "documento" : u.descarga, options:[
+          { value:"documento", label:"Según el documento — solo los habilitados" },
+          { value:"todos", label:"En todos los documentos" },
+          { value:"no", label:"No permitida" }
+        ] },
+        { name:"impresion", label:"Impresión de documentos", type:"select", value: nuevo ? "documento" : u.impresion, options:[
+          { value:"documento", label:"Según el documento — solo los habilitados" },
+          { value:"todos", label:"En todos los documentos" },
+          { value:"no", label:"No permitida" }
+        ], hint:"Todo lo descargado o impreso lleva el correo de la persona y la fecha, y queda en el Registro de ingresos." }
       ],
       submitLabel: nuevo ? "Crear acceso" : "Guardar",
       onCancel: renderAccesos,
@@ -1931,7 +1962,7 @@
           !confirm("¿Dar rol de administrador a " + email + "?\n\nPodrá subir y quitar documentos y crear o quitar accesos.")) return false;
         return saveAcceso({
           accion: nuevo ? "crear" : "editar", email: email, nombre: v.nombre, cargo: v.cargo,
-          rol: v.rol, activo: v.estado === "activo"
+          rol: v.rol, activo: v.estado === "activo", descarga: v.descarga, impresion: v.impresion
         }, nuevo ? "Acceso creado para " + email + "." : "Acceso actualizado.", function(msg){
           formError.textContent = msg;
         }).then(function(){ return false; });
@@ -1939,9 +1970,34 @@
     });
   }
 
+  // Accesos fijos (variables de Cloudflare): desde el panel solo se cambian estos dos permisos
+  function editPermisosFijo(u){
+    openForm({
+      title: "Permisos de " + u.email,
+      sub: "Acceso fijo (configurado en Cloudflare). Desde aquí solo se cambian sus permisos de descarga e impresión.",
+      fields: [
+        { name:"descarga", label:"Descarga de documentos", type:"select", value: u.descarga, options:[
+          { value:"documento", label:"Según el documento — solo los habilitados" },
+          { value:"todos", label:"En todos los documentos" },
+          { value:"no", label:"No permitida" }
+        ] },
+        { name:"impresion", label:"Impresión de documentos", type:"select", value: u.impresion, options:[
+          { value:"documento", label:"Según el documento — solo los habilitados" },
+          { value:"todos", label:"En todos los documentos" },
+          { value:"no", label:"No permitida" }
+        ], hint:"Todo lo descargado o impreso lleva el correo de la persona y la fecha, y queda en el Registro de ingresos." }
+      ],
+      onCancel: renderAccesos,
+      onSubmit: function(v){
+        return saveAcceso({ accion:"permisos", email:u.email, descarga:v.descarga, impresion:v.impresion },
+          "Permisos actualizados.", function(msg){ formError.textContent = msg; }).then(function(){ return false; });
+      }
+    });
+  }
+
   function toggleAcceso(u){
     if(u.activo && !confirm("¿Desactivar el acceso de " + u.email + "?\n\nNo podrá ingresar hasta que se reactive.")) return;
-    saveAcceso({ accion:"editar", email:u.email, nombre:u.nombre, cargo:u.cargo, rol:u.rol, activo:!u.activo },
+    saveAcceso({ accion:"editar", email:u.email, nombre:u.nombre, cargo:u.cargo, rol:u.rol, activo:!u.activo, descarga:u.descarga, impresion:u.impresion },
       u.activo ? "Acceso desactivado." : "Acceso reactivado.");
   }
 
@@ -2333,10 +2389,10 @@
 
   function openViewer(doc){
     currentDoc = doc;
-    dlBtn.hidden = !doc.descarga;
-    printBtn.hidden = !doc.impresion;
+    dlBtn.hidden = !canDo(doc, "descarga");
+    printBtn.hidden = !canDo(doc, "impresion");
     dlBtn.disabled = printBtn.disabled = false;
-    viewerFlag.textContent = doc.descarga || doc.impresion
+    viewerFlag.textContent = !dlBtn.hidden || !printBtn.hidden
       ? "Con marca de agua de " + (accessEmail || "quien visualiza")
       : "Solo lectura · sin descarga ni impresión";
     loadPdf(doc.titulo, doc.url, "No se pudo cargar el documento. Si el problema continúa, avisa al Área de Administración.");
@@ -2621,7 +2677,7 @@
     if(ctrlOrCmd && (k === "p" || k === "s")){
       e.preventDefault();
       // En un documento que lo permite, Ctrl+P imprime la versión con marca de agua
-      if(k === "p" && currentDoc && currentDoc.impresion && overlay.classList.contains("open")) printBtn.click();
+      if(k === "p" && currentDoc && canDo(currentDoc, "impresion") && overlay.classList.contains("open")) printBtn.click();
     }
   });
 

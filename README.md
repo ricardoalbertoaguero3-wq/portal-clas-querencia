@@ -30,6 +30,8 @@ no permite ingresar.
 ├── _headers             ← cabeceras HTTP para Cloudflare Pages (GitHub Pages lo ignora)
 └── docs/                ← los PDF que se muestran en el portal
     ├── logo.png
+    ├── foto-institucional.jpg        ← fondo del ingreso y de la portada (1500 px)
+    ├── foto-institucional-movil.jpg  ← versión liviana para celulares (900 px)
     ├── plan-mantenimiento-2026.pdf
     ├── inventario-2025.pdf
     ├── informe-situacion-institucional-2025.pdf
@@ -74,6 +76,13 @@ no permite ingresar.
   Estas son medidas disuasorias, no infalibles ante alguien decidido a
   hacer una captura de pantalla — por eso se complementan con la marca de
   agua y el aviso legal.
+
+- **Foto institucional:** es el fondo de la pantalla de ingreso y de la
+  portada del portal. Es, junto con el logo, lo único de `docs/` que se ve
+  sin iniciar sesión. Para cambiarla, reemplazar los dos archivos
+  `docs/foto-institucional*.jpg` manteniendo los nombres.
+- **Buscador:** filtra los documentos por título, descripción o período
+  mientras se escribe.
 
 ## Administración de documentos (desde el portal)
 

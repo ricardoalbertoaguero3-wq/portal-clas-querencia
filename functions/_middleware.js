@@ -1,7 +1,7 @@
 import { isConfigured, getCookieEmail } from '../lib/auth.js';
 
-// Lo único que se entrega sin sesión: la página (con su pantalla de ingreso), el logo y la API de ingreso.
-const PUBLIC_PATHS = new Set(['/', '/index.html', '/docs/logo.png']);
+// Lo único que se entrega sin sesión: la página (con su pantalla de ingreso), el logo, la foto de fondo y la API de ingreso.
+const PUBLIC_PATHS = new Set(['/', '/index.html', '/docs/logo.png', '/docs/foto-institucional.jpg', '/docs/foto-institucional-movil.jpg']);
 
 export async function onRequest({ request, env, next }) {
   const path = new URL(request.url).pathname;
